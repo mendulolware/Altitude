@@ -79,7 +79,8 @@ float h13(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*
 vec3 h33(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
  vec2 suv=(vW.xz-vec2(${SX}.,${SZ}.))/vec2(${SW}.,${SH}.);vec4 sh=texture2D(tS,suv);float far=smoothstep(96.,112.,distance(vW.xz,uP.xz));
- gSun=1.-sh.r*far*.92;gGroom=smoothstep(-1.5,1.5,vD.y);
+ gSun=1.-sh.r*far*.92;vec3 wn=normalize(vWN);gGroom=smoothstep(-1.5,1.5,vD.y)*(1.-smoothstep(.24,.48,abs(wn.x)))*(1.-smoothstep(.60,.80,wn.z));   // no snowcat drives the side of a jump: those are shovelled
+
  float big=texture2D(tD,vW.xz*.013).z,mid=texture2D(tD,vW.xz*.11).z;
  vec3 alb=mix(vec3(.80,.845,.90),vec3(.86,.885,.92),big);alb*=.94+.12*mid;alb=mix(alb,alb*vec3(.955,.965,.985),gGroom);alb*=1.-sh.g*.55;diffuseColor.rgb=alb;`)
       .replace('#include <normal_fragment_maps>', `
