@@ -37,7 +37,7 @@ A missed gate costs 2 seconds. Landed tricks score Style, and each different ele
 - `src/world.js`: the mountain as one height function shared by physics, rendering and props.
 - `src/scene.js`: three.js rendering, including the snow, cloth and mountain shaders.
 - `src/partner.js`: a second skier that follows orders through `window.partner`.
-- `blender/`: every model, written as Blender 5.3 Python scripts. The skier's clothing is cut oversized and settled with cloth simulation, then baked.
+- `blender/`: every model, written as Blender 5.3 Python scripts. The racer is sculpted as signed distance fields and baked to one texture set. The mountains come from `terrain.mjs`, an erosion simulation.
 
 ## Test
 
@@ -51,8 +51,8 @@ npm run test:play   # plays the built game in Chrome or Edge with real key press
 The finished models are in `assets/`, so you only need this to change them. `run.sh` expects Blender 5.3 at its default Windows path, and the bakes need an NVIDIA RTX card.
 
 ```
-G=jacket sh run.sh cloth && G=bib sh run.sh cloth && G=pants sh run.sh cloth
 sh run.sh skier
 for i in 0 1 2; do ONE=$i sh run.sh rocks; done; sh run.sh rocks_join
-sh run.sh trees; sh run.sh props; sh run.sh mountains
+sh run.sh trees; sh run.sh props
+node blender/terrain.mjs shots/terrain && sh run.sh mountains
 ```

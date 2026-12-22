@@ -85,18 +85,25 @@ def gaiter_det(P,d):return wrinkle(P,(0,0,1.48+U),(0,-.02,1.68+U),24,201,.006,[(
 # ---- gloves (right fist mirrored); pole runs vertically through the fist ----
 FING=[(.036,1.),(.0125,1.06),(-.0115,1.02),(-.0345,.88)]
 def glove(P):
-    Q=P-HAND;d=box(Q,(.004,.006,.001),(.034,.043,.047),.026)
+    """A closed fist round the grip: leather palm, padded back, fingers that press together, a snug gauntlet with an inner cuff."""
+    Q=P-HAND;d=box(Q,(.004,.008,.001),(.0335,.043,.047),.024);F=np.full(len(P),9.)
     for z,k in FING:
-        a,b,c,e=(.034,-.024,z),(.012,-.051,z),(-.020,-.050,z),(-.036,-.018,z);f=cone(Q,a,b,.0162*k,.0150*k);f=np.minimum(f,cone(Q,b,c,.0147*k,.0143*k));f=np.minimum(f,cone(Q,c,e,.0143*k,.0125*k))
-        f=smin(f,ell(Q,(.030,-.034,z),(.0125,.0145,.0112*k)),.004);d=smin(d,f,.0028)                          # padded first joint
-    th=smin(cone(Q,(-.020,.026,.036),(-.026,-.004,.054),.0185,.0165),cone(Q,(-.026,-.004,.054),(-.010,-.040,.058),.0160,.0140),.004);d=smin(d,th,.006)
-    d=smin(d,cone(Q,(.0,.035,.0),(0,.075,.002),.040,.040),.018);r=np.hypot(Q[:,0],Q[:,2]);g=smax(np.abs(r-np.interp(Q[:,1],[.06,.13],[.045,.056]))-.004,np.maximum(.066-Q[:,1],Q[:,1]-.128),.004);d=smin(d,g,.004)
-    st=np.maximum(np.abs(r-np.interp(Q[:,1],[.05,.1],[.0425,.050])-.004)-.0028,np.abs(Q[:,1]-.082)-.0115);d=smin(d,st,.0015)
-    guard=box(rotx(Q,(.041,-.012,.0),0),(.0405,-.006,.001),(.0045,.026,.040),.004);guard=smax(guard,-(np.abs(np.mod(Q[:,2]+.012,.024)-.012)-.0013),.0015);return smin(d,guard,.0015)
+        a,b,c,e=(.033,-.022,z*1.02),(.013,-.0500,z),(-.017,-.0495,z*.98),(-.0305,-.014,z*.97)
+        f=smin(cone(Q,a,b,.0163*k,.0152*k),cone(Q,b,c,.0152*k,.0146*k),.003);f=smin(f,cone(Q,c,e,.0146*k,.0122*k),.003);F=smin(F,f,.0042)
+    d=smin(d,F,.007)
+    th=smin(cone(Q,(-.017,.030,.034),(-.0275,.000,.052),.0195,.0165),cone(Q,(-.0275,.000,.052),(-.012,-.040,.0575),.0160,.0138),.006);d=smin(d,th,.009)
+    d=smin(d,cone(Q,(.0,.035,.0),(0,.080,.002),.0385,.0375),.018);r=np.hypot(Q[:,0],Q[:,2]);y=Q[:,1];rc=np.interp(y,[.060,.080,.098,.128],[.0425,.0405,.0445,.0500])
+    g=smax(np.abs(r-rc)-.0032,np.maximum(.062-y,y-.126),.003);d=smin(d,g,.004);d=smin(d,np.maximum(np.abs(y-.112-.10*(.045-r))-.0022,np.abs(r-.036)-.013),.003)      # knitted inner cuff, so the sleeve never sits in a hole
+    d=smin(d,np.hypot(r-.0503,(y-.1255)*.8)-.0040,.0015)                                                                                                             # bound edge
+    st=np.maximum(np.abs(r-.0432)-.0026,np.abs(y-.081)-.0110);tab=np.maximum(np.maximum(np.abs(r-.0462)-.0024,np.abs(y-.081)-.0125),np.abs(np.arctan2(Q[:,2]-.0,Q[:,0])-1.15)-.55);d=smin(np.minimum(d,st),tab,.0012)
+    for i,y0 in enumerate((-.012,.006,.024)):d=smin(d,smax(box(Q,(.0385,y0,.0),(.0035,.0066,.037-.003*i),.003),-(np.abs(np.mod(Q[:,2]+.012,.024)-.012)-.0011),.0012),.0016)                            # ribbed guard over the back
+    return d
 def glove_det(P,d):
-    Q=P-HAND;r=1-np.abs(noise(Q*V(42,75,42),301));o=.0022*(r**3-.3)*sstep(-.02,.03,Q[:,1])+.0007*(1-np.abs(noise(Q*V(210,210,210),305)))**2
-    for z in(.0243,.0005,-.023):o=o-.0010*seam(Q[:,2]-z,.0012)*(Q[:,0]>.0)
-    return o-.0014*seam(Q[:,1]-.030,.0016)-.0010*seam(Q[:,0]+.006,.0012)*(Q[:,1]>-.02)
+    Q=P-HAND;x,y,z=Q.T;r=1-np.abs(noise(Q*V(55,60,55),301));o=.0016*(r**3-.3)*np.exp(-((y-.055)/.022)**2)+.0004*(1-np.abs(noise(Q*V(260,260,260),305)))**2-.0002
+    for a,b in((.024,-.040),(-.002,-.052),(-.029,-.034)):o=o-.0011*seam((x-a)*.8+(y-b)*(.6 if a>0 else -.6 if a<-.01 else 0),.0014)*(y<-.012)      # the glove folds where a finger bends
+    return o-.0013*seam(gseam(Q),.0013)*(y<.062)-.0012*seam(y-.099,.0013)
+def gseam(Q):return Q[:,0]-.013-.10*np.clip(Q[:,1]+.02,-.03,.1)      # where the back panel meets the palm leather
+
 # ---- boots: overlapped shell clamped by micro-adjust buckles; the cuff leans with the shin ----
 AX=J['an'][0];AXU=AX;LEAN=-25.3
 def shell(Q):
@@ -137,7 +144,7 @@ PL=1.13
 def pole(P):
     Q=P-HAND;z=Q[:,2];r=np.hypot(Q[:,0],Q[:,1])
     d=np.maximum(np.abs(z+PL/2-.06)-PL/2-.0,r-np.interp(z,[-PL,-.1],[.0058,.0088]))
-    g=np.maximum(np.abs(z)-.075,r-.0145-.0015*np.sin(z*330));d=smin(d,g,.003);d=smin(d,ell(Q,(0,0,.082),(.021,.024,.013)),.006)
+    g=np.maximum(np.abs(z)-.075,r-.0145-.0015*np.sin(z*330));d=smin(d,g,.003);d=smin(d,ell(Q,(0,0,.080),(.0175,.020,.011)),.006)
     bz=-PL+.115;bk=np.maximum(np.abs(z-bz-.12*np.clip(r-.01,0,1))-.003,r-.038);hole=np.sin(np.arctan2(Q[:,1],Q[:,0])*5);bk=np.maximum(bk,-np.maximum(np.maximum(.014-r,r-.030),-(hole-.1)*.02));d=np.minimum(d,smin(bk,np.maximum(np.abs(z-bz)-.014,r-.012),.004))
     return np.minimum(d,cone(Q,(0,0,-PL+.10),(0,0,-PL+.055),.0055,.0025))
 def mirror_ob(o,name):
@@ -173,11 +180,11 @@ def dust(c,r,P,k,sd,lo=.05):
 YEL=V(1.0,.565,.004);NIGHT=V(.016,.022,.040);ICE=V(.60,.69,.80)
 def smoke(P,q,sd):
     """Night to ice, breaking up like cold smoke."""
-    n=fbm(P*V(9,9,6),4,sd);g=noise(P*260,sd+7)*.5+noise(P*130,sd+8)*.5;m=q+.34*n;return np.clip(sstep(.38,.92,m)+sstep(.25,.5,g)*sstep(.18,.5,m)*.55,0,1)
+    n=fbm(P*V(9,9,6),4,sd);g=noise(P*V(620,620,380),sd+7)*.6+noise(P*V(240,240,150),sd+8)*.4;w=sstep(-.15,.45,fbm(P*V(26,26,15),3,sd+9));m=q+.34*n;return np.clip(sstep(.34,.95,m)+sstep(.12,.55,g)*w*sstep(.22,.62,m)*.42,0,1)
 def c_suit(P):
     A=absx(P);z=P[:,2]-U;h,k,a=J['hip'],J['kn'],J['an'];s,e,w=J['sh'],J['el'],J['wr'];c,r,m=flat(P,NIGHT,.70);sg=np.where(P[:,0]>0,1,-1);armz=(A[:,0]>.21)&(z>1.08);lg=(z<.96)&~armz
     t,u,v=bend(P,h,k,OUT);t2,u2,v2=bend(P,k,a,OUT);ta,ua,va=bend(P,s,e,OUT);tf,uf,vf=bend(P,e,w,OUT)
-    q=np.where(t<1,t*.52,.52+np.clip(t2,0,1)*.6)*lg;sm=smoke(P,q,500)*lg;fa=np.where(A[:,1]<.02,np.clip(tf,0,1),0)*armz;sm=np.maximum(sm,smoke(P,fa*.95,520)*armz);c=mix(c,ICE,sm);r=r+.10*sm
+    q=np.where(t<1,t*.52,.52+np.clip(t2,0,1)*.6)*lg;sm=smoke(P,q,500)*lg;fa=np.where(A[:,1]<.02,np.clip(tf,0,1),0)*armz;sm=np.maximum(sm,smoke(P,fa*.74,520)*armz);c=mix(c,ICE,sm);r=r+.10*sm
     # yellow piping down the outside, broken where the knee panel starts
     vv=np.where(t<1,v,v2);uu=np.where(t<1,u,u2);pipe=aa(np.abs(vv-.013)-.0052)*lg*(uu>0)*(z<1.0);c=mix(c,YEL,pipe);c=mix(c,INK,aa(np.abs(vv-.0215)-.0016)*lg*(uu>0))
     rg=raglan(A);c=mix(c,YEL,aa(np.abs(rg-.009)-.0045)*(z>1.345)*(z<1.462)*(A[:,0]>.045)*(A[:,0]<.215))
@@ -187,19 +194,22 @@ def c_suit(P):
     c=mix(c,INK*1.6,aa(np.abs(P[:,0])-.0050)*(P[:,1]<-.03)*(z>.98)*(z<1.5));c=c*(1+.10*fbm(P*18,3,40))[:,None];c,r=dust(c,r,P,.28*sstep(.60,.30,P[:,2])*lg,45,.15);return c,r,m
 def c_bib(P):
     c,r,m=flat(P,YEL,.60);z=P[:,2]-U;b=P[:,1]>.01;u=np.where(b,-P[:,0],P[:,0]);v=z-1.235;band=aa(z-1.150);c=mix(c,V(.84,.85,.84),band);c=mix(c,INK,aa(np.abs(z-1.150)-.0016))
-    ink=np.where(b,decal('bib_back',u,v,.40),decal('bib_front',u,v,.40))*(np.abs(P[:,0])<.150);c=mix(c,NIGHT,ink);r=r-.12*ink;c=mix(c,INK,aa(-(trim(P)+.011))*0+aa(np.abs(trim(P)+.0055)-.0058));return c*(1+.05*fbm(P*22,3,42))[:,None],r,m
+    ink=np.where(b,decal('bib_back',u,v,.40),decal('bib_front',u,v,.40))*(np.abs(P[:,0])<.150);c=mix(c,NIGHT,ink);r=r-.12*ink;c=mix(c,INK,aa(-(trim(P)+.0113)));return c*(1+.05*fbm(P*22,3,42))[:,None],r,m
 def c_helmet(P):
     c,r,m=flat(P,V(.80,.81,.80),.20);x=np.abs(P[:,0]);z=P[:,2]-H[2];y=P[:,1]-H[1];sg=np.where(P[:,0]>0,1,-1)
     sw=z-.020-.42*(y+.02);c=mix(c,NIGHT,sstep(.012,-.012,sw+.022*fbm(P*30,4,540)+.008*noise(P*300,541)));c=mix(c,YEL,aa(x-.0125)*(z>.0))   # night swept up into powder white
-    c=mix(c,YEL,decal('mark',(y-.045)*sg,z-.010,.058)*(x>.06));fr=decal('mark',P[:,0],z-.088,.030)*(y<-.05)*0;c=mix(c,NIGHT,fr)
+    c=mix(c,YEL,decal('mark',(y-.098)*sg,z-.054,.046)*(x>.05));fr=decal('mark',P[:,0],z-.088,.030)*(y<-.05)*0;c=mix(c,NIGHT,fr)
     low=z+.052;c=mix(c,INK,aa(low));r=np.where(low<0,.75,r);return c,r,m
 def c_lens(P):
     c,r,m=flat(P,V(.95,.42,.10),.05,.92);t=sstep(H[2]-.06,H[2]+.02,P[:,2]);return mix(c,V(.62,.10,.32),t),r,m
 def c_strap(P):
     c,r,m=flat(P,INK,.8);zc=H[2]-.02+(P[:,1]-H[1])*.10;sg=np.where(P[:,0]>0,1,-1);c=mix(c,YEL,decal('cold',(P[:,1]-H[1]-.03)*sg,P[:,2]-zc,.017)*(np.abs(P[:,0])>.05));c=mix(c,YEL,aa(np.abs(np.abs(P[:,2]-zc)-.0165)-.0012));cl=np.abs(P[:,1]-H[1]-.145)<.02;c[cl]=INK*1.5;return c,np.where(cl,.4,r),m
 def c_glove(P):
-    Q=P-HAND;c,r,m=flat(P,V(.030,.031,.034),.50);palm=Q[:,0]<-.014;c=mix(c,V(.036,.034,.034),palm*(Q[:,1]<.05)*1.);g=(Q[:,0]>.0405)&(np.abs(Q[:,1]+.006)<.026)&(np.abs(Q[:,2])<.041);c[g]=INK;r=np.where(g,.30,r)
-    c=mix(c,YEL,aa(np.abs(Q[:,1]-.082)-.0125)*(np.abs(Q[:,2])<.022)*(Q[:,0]>0));gz=Q[:,1]>.096;c[gz]=CHAR;r=np.where(gz,.72,r);c,r=dust(c,r,P,.30,46,.2);return c,r,m
+    Q=P-HAND;x,y,z=Q.T;c,r,m=flat(P,V(.034,.034,.036),.56);s=gseam(Q);hand=y<.064;c=mix(c,V(.78,.80,.81),aa(-s)*hand*aa(-.0035-y));c=mix(c,INK*1.2,aa(-s)*aa(y+.0035));r=np.where(s>0,.46,r)
+    c=mix(c,YEL,aa(np.abs(s-.0035)-.0021)*hand*aa(-.0035-y));c=mix(c,THREAD*1.6,stitch(s+.0035,y*.9+z*.6,.0,hand*(y>-.004)));bar=(x>.0385)&(np.abs(z)<.0385)&(y>-.021)&(np.abs(np.mod(y+.003,.018)-.009)<.0074)&(y<.0325);c[bar]=INK;r=np.where(bar,.30,r)
+    th=(z>.030)&(s<-.004)&(y<.022)&(y>-.020);c=mix(c,YEL,th*aa(np.abs(y-.001)-.0115)*aa(.034-z));cuff=y>.064;c[cuff]=NIGHT*1.3;r=np.where(cuff,.62,r);an=np.arctan2(z,x);rr=np.hypot(x,z)
+    c=mix(c,V(.84,.85,.86),aa(np.abs(y-.1105)-.0022)*(rr>.043));tab=(np.abs(y-.081)<.0128)&(rr>.0445)&(np.abs(an-1.15)<.56);c[tab]=YEL;c=mix(c,INK,tab*aa(np.abs(np.abs(y-.081)-.0098)-.0005))
+    c=mix(c,YEL,aa(np.abs(y-.1255)-.0046)*(rr>.0455));inn=(rr<.0462)&(y>.104);c[inn]=CHAR*.8;r=np.where(inn,.9,r);c,r=dust(c,r,P,.10,46,.25);return c,r,m
 def buckles(c,r,m,k):c[k]=STEEL;return c,np.where(k,.30,r),np.where(k,1.,m)
 def c_boot(P):
     Q=P-V(AX,0,U);x,y,z=Q.T;c,r,m=flat(P,NIGHT*1.5,.26);b=shell(Q);c=mix(c,INK*1.3,aa(z-.0405-.012*sstep(-.02,.08,y)));c=mix(c,YEL,aa(np.abs(z-.046-.012*sstep(-.02,.08,y))-.0022))
@@ -369,7 +379,7 @@ for h,l,f,rule,slot in PARTS:
     l.data.materials.clear();l.data.materials.append(MAT[slot])
     for a in('rest',):
         if a in l.data.attributes:l.data.attributes.remove(l.data.attributes[a])
-ps=verts(SUIT);nb=np.array([kb.find(q)[2] for q in ps]);ts=trim(ps-D);k=(ts<-.026)&(nb<.013);n_=normals(SUIT);sink=.006*sstep(.004,-.006,ts)*(nb<.013);put_verts(SUIT,ps-n_*sink[:,None])
+ps=verts(SUIT);nb=np.array([kb.find(q)[2] for q in ps]);ts=trim(ps-D);k=(ts<-.060)&(nb<.013);n_=normals(SUIT);sink=.006*sstep(.004,-.006,ts)*(nb<.013);put_verts(SUIT,ps-n_*sink[:,None])
 bm=bmesh.new();bm.from_mesh(SUIT.data);bm.verts.ensure_lookup_table();bmesh.ops.delete(bm,geom=[v for v in bm.verts if k[v.index]],context='VERTS');bm.to_mesh(SUIT.data);bm.free();SUIT.data.update();print('suit under bib cut',k.sum())   # hidden, and could only poke through; its rim tucks in beneath the hem
 lows=[p[1] for p in PARTS]
 for p in base:bpy.data.objects.remove(p[0])

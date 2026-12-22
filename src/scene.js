@@ -208,12 +208,12 @@ void main(){vec3 v=w-cameraPosition;float L=length(v);vec3 d=v/L;float dy=min(d.
       const o = m.material, k = o.name; m.material = made[k] ||= (() => {
         const x = new THREE.MeshPhysicalMaterial({ name: k, map: o.map, normalMap: o.normalMap, normalScale: o.normalScale, roughnessMap: o.roughnessMap, metalnessMap: o.metalnessMap, roughness: 1, metalness: 1, envMapIntensity: 1.1 });
         if (k === 'cloth') { x.sheen = .55; x.sheenRoughness = .45; x.sheenColor.setRGB(.30, .33, .40); } if (k === 'suit') { x.sheen = .5; x.sheenRoughness = .4; x.sheenColor.setRGB(.34, .40, .52); } if (k === 'shell') { x.clearcoat = .55; x.clearcoatRoughness = .16; } if (k === 'lens') { x.clearcoat = 1; x.clearcoatRoughness = .03; x.iridescence = .8; x.iridescenceIOR = 1.8; x.envMapIntensity = 1.6; }
-        const cloth = k === 'cloth', suit = k === 'suit', skin = k === 'leather';
+        const cloth = k === 'cloth', suit = k === 'suit', skin = k === 'leather'; if (cloth || suit) { x.side = THREE.DoubleSide; x.shadowSide = THREE.BackSide; }   // loose edges show a dark lining, never daylight
         x.onBeforeCompile = s => {
           s.uniforms.uT = U.time; s.uniforms.uW = wind; s.uniforms.tD = { value: det };
           s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vB,vBN;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvB=position;vBN=normal;${cloth ? 'transformed+=normal*uW*.0022*(1.+sin(position.y*36.+uT*47.)*sin(position.x*23.-position.z*19.+uT*31.));' : ''}`).replace('void main() {', 'uniform float uT,uW;\nvoid main() {');
           s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vB,vBN;uniform float uT,uW;uniform sampler2D tD;')
-            .replace('#include <map_fragment>', `#include <map_fragment>\n${dye ? '{vec3 c=diffuseColor.rgb;float y=smoothstep(.25,.6,(min(c.r,c.g*1.5)-c.b)/(c.r+.001));diffuseColor.rgb=mix(c,c.r*vec3(.92,.17,.055),y);}' : ''}
+            .replace('#include <map_fragment>', `#include <map_fragment>\n${cloth || suit ? 'if(!gl_FrontFacing)diffuseColor.rgb=vec3(.012,.014,.02);' : ''}${dye ? '{vec3 c=diffuseColor.rgb;float y=smoothstep(.25,.6,(min(c.r,c.g*1.5)-c.b)/(c.r+.001));diffuseColor.rgb=mix(c,c.r*vec3(.92,.17,.055),y);}' : ''}
 vec3 bn=abs(vBN);vec2 fu=bn.x>bn.y&&bn.x>bn.z?vB.zy:bn.y>bn.z?vB.xz:vB.xy;vec3 fd=texture2D(tD,fu*3.1).xyz*2.-1.;diffuseColor.rgb*=1.+${cloth ? '.16' : '.05'}*fd.z;`)
             .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {vec3 g=vec3(0.);vec3 dx=normalize(dFdx(vViewPosition)),dy=normalize(dFdy(vViewPosition));${cloth ? `
