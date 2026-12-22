@@ -44,7 +44,7 @@ root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.r
   solids() {
     const at = (n, x, y, z) => { const b = this.b[n]; return v(x, y, z).applyQuaternion(b.dq).add(b.dp); }, S = [], l = n => this.b[n].dp.clone();
     S.push([at('head', 0, .03, .02), at('head', 0, .13, 0), .140]);
-    for (const sx of [1, -1]) { const n = sx > 0 ? 'L' : 'R'; S.push([at('chest', sx * .062, -.06, 0), at('chest', sx * .062, .12, .01), .094, false, 2], [at('spine', sx * .045, -.02, 0), at('chest', sx * .055, -.06, 0), .100, false, 2], [at('pelvis', sx * .068, -.07, -.03), at('pelvis', sx * .060, .03, 0), .112, false, 2], [at('thigh_' + n, sx * .01, 0, 0), l('shin_' + n), .100], [l('shin_' + n), at('foot_' + n, 0, .15, .02), .078], [at('foot_' + n, 0, .15, .02), at('foot_' + n, 0, .05, .10), .062]); }
+    for (const sx of [1, -1]) { const n = sx > 0 ? 'L' : 'R'; S.push([at('chest', sx * .062, -.06, 0), at('chest', sx * .062, .12, .01), .094, false, 2], [at('spine', sx * .045, -.02, 0), at('chest', sx * .055, -.06, 0), .100, false, 2], [at('pelvis', sx * .068, -.07, -.03), at('pelvis', sx * .060, .03, 0), .112, false, 2], [at('thigh_' + n, sx * .01, 0, 0), l('shin_' + n), .100], [at('thigh_' + n, sx * .01, 0, 0), at('thigh_' + n, sx * .01, 0, 0).lerp(l('shin_' + n), .5), .148], [l('shin_' + n), at('foot_' + n, 0, .15, .02), .078], [at('foot_' + n, 0, .15, .02), at('foot_' + n, 0, .05, .10), .062]); }
     return S;
   }
   /** The collarbone follows the arm: up when it is raised, forward when it reaches. */
@@ -102,13 +102,15 @@ root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.r
     const g = gates[sim.next], gy = g && !idle ? clamp(wrap(Math.atan2(g.x - sim.x, Math.max(6, g.z - sim.z)) - sim.yaw - sb * 1.12), -1, 1) : done ? .55 * Math.sin(T0 * .8) : .25 * Math.sin(T0 * .5), look = s.look.to(gy, dt);
     const hq = rz(lean * .12).multiply(ry(crash ? tw : lerp(tw, look, .85))).multiply(rx(lerp(.10, .02, tuck) + n1 + breath * .5 + (crash ? .3 : 0))); this.child('neck', 'chest', cq.clone().slerp(hq, .5)); this.child('head', 'neck', hq);
     // --- limbs: a hard turn opens the tuck, as it does on a real racer
-    this.folded = !this.fp && tuck > (this.folded ? .25 : .40) && al < (this.folded ? .55 : .35); this.fold = clamp((this.fold || 0) + (this.folded ? 1 : -1) * dt / .50, 0, 1);   // all in or all out: a half tuck drags the poles across the legs
+    this.folded = !this.fp && !crash && this.rise > 1.1 && tuck > (this.folded ? .25 : .40) && al < (this.folded ? .55 : .35); this.fold = clamp((this.fold || 0) + (this.folded ? 1 : crash ? -3 : -1) * dt / .50, 0, 1);   // all in or all out: a half tuck drags the poles across the legs
     const tk = this.fold * this.fold * (3 - 2 * this.fold), mid = rz(lean * .50).multiply(ry(tw * .9));
     for (const [n, sx] of [['L', 1], ['R', -1]]) {
       const an = v(sx * .14, .17, 0), ft = this.b['foot_' + n], inn = sx * side < 0 ? 1 : 0; this.child('thigh_' + n, 'pelvis'); const ankle = an.clone().sub(ft.p).applyQuaternion(ft.dq).add(ft.dp);
       this.limb('thigh_' + n, 'shin_' + n, an, ankle, v(sx * (.10 - .10 * tuck) - lean * .55, .10, 1), this.hint);
     }
-    const solids = this.solids(), midI = mid.clone().invert();
+    const solids = this.solids(), pad = this.fold * (1 - this.fold) * 4;
+    if (pad) for (const q of solids) if (q[4]) q[2] += .05 * pad ** .5;   // folding, the shafts slide along the ribs: keep them off
+    const midI = mid.clone().invert();
     for (const [n, sx] of [['L', 1], ['R', -1]]) {
       const ft = this.b['foot_' + n], inn = sx * side < 0 ? 1 : 0, out = v(sx, 0, 0).applyQuaternion(mid);
       const pl = this.plant.side === sx ? 1 : 0, bal = air * (.05 * Math.sin(T0 * 5.3 + sx) + .04 * Math.sin(T0 * 3.1 + sx * 2));
