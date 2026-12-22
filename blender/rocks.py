@@ -23,7 +23,7 @@ for i,(r,sd) in enumerate((((1.5,1.1,1.0),3),((1.0,1.35,.75),14),((2.4,1.7,1.9),
         cr=1-np.abs(noise(q*V(3.2,3.2,4)+w[:,None]*.8,sd+20));cr2=1-np.abs(noise(q*V(8,8,10)+w[:,None],sd+21))
         return M*(.055*fbm(q*4.5,6,sd+30)+.026*(led-.6)*np.clip(.6+w*1.6,0,1)-.24*np.maximum(cr-.93,0)-.084*np.maximum(cr2-.93,0)+.010*fbm(q*30,3,sd))
     def snow(P):
-        k=.055+.045*fbm(P/M*2.2,3,sd+50);return smax(smin(rock(P-V(0,0,.05*M)),rock(P-V(0,0,.10*M)),.05*M)+M*(.050-k),-(P[:,2]+.10*M-.10*M*fbm(P/M*2,2,sd+51)),.05*M)
+        k=.055+.045*fbm(P/M*2.2,3,sd+50);return smax(smin(rock(P-V(0,0,.05*M)),rock(P-V(0,0,.10*M)),.05*M)+M*(.108-k),-(P[:,2]+.10*M-.10*M*fbm(P/M*2,2,sd+51)),.05*M)
     def fine(P,d):return det(P)*sstep(-.015*M,.03*M,snow(P)-rock(P))     # relief on bare stone only, evaluated only near the surface
     h=sdf_mesh('h',lambda P:smin(rock(P),snow(P),.022*M),-r*1.32-.1,r*1.32+V(.1,.1,.3),M/125,0,fine,reach=.06*M);l=dup(h,'rock%d'%i);decimate(l,5200/len(l.data.polygons)/2);unwrap([l],.004)
     print('rock',i,len(h.data.polygons),len(l.data.polygons),flush=True)
@@ -33,7 +33,7 @@ for i,(r,sd) in enumerate((((1.5,1.1,1.0),3),((1.0,1.35,.75),14),((2.4,1.7,1.9),
     q=P/M;w,st=bed(q);band=fbm(np.stack([st*1.6,q[:,0]*.4,q[:,1]*.4],-1),4,sd+3);t=np.clip(.5+band*1.1+.5*fbm(q*7,4,sd+5),0,1)[:,None]
     c=V(.060,.058,.060)*(1-t)+V(.215,.200,.185)*t;c=c*(1+.55*fbm(q*46,3,sd)+.25*noise(q*170,sd+2))[:,None];rust=sstep(.18,.5,fbm(q*5,4,sd+60))[:,None];c=c*(1-rust*.35)+V(.20,.12,.065)*rust*.30
     li=(sstep(.22,.42,fbm(q*11,4,sd+70))*sstep(-.2,.2,noise(q*60,sd+71)))[:,None];c=c*(1-li*.6)+V(.21,.21,.13)*li*.6
-    ds=snow(P)-(rock(P)-det(P));k_=sstep(.010*M,-.004*M,ds)[:,None];frost=(sstep(.05,.42,fbm(q*12,4,sd+80)+.35*noise(q*90,sd+81))*sstep(.10*M,.0,ds)*.75)[:,None]
+    _,fi,iv=np.unique((k//T//2)*T+k%T//2,return_index=True,return_inverse=True);ds=(lambda p:snow(p)-(rock(p)-det(p)))(P[fi])[iv.ravel()]+.004*M*noise(q*130,sd+90);k_=sstep(.010*M,-.004*M,ds)[:,None];frost=(sstep(.05,.42,fbm(q*12,4,sd+80)+.35*noise(q*90,sd+81))*sstep(.10*M,.0,ds)*.75)[:,None]
     c=c*(1-frost)+V(.74,.79,.87)*frost;c=c*(1-k_)+V(.86,.89,.94)*k_;c=np.clip(c*(.35+.65*ao)[:,None],0,1)
     im=np.zeros((T*T,4),np.float32);im[:,3]=1;im[:,:3]=.3;im[k,:3]=np.where(c<.0031308,c*12.92,1.055*c**(1/2.4)-.055);C=img('rk_c%d'%i,T,color=True);put(C,im);N.pack()
     m=pbr('rock%d'%i,C,N,None);next(n for n in m.node_tree.nodes if n.type=='BSDF_PRINCIPLED').inputs['Roughness'].default_value=.88;l.data.materials.clear();l.data.materials.append(m);bpy.data.objects.remove(h);O.append(l)

@@ -12,10 +12,11 @@ export class Partner {
   plan(list) { for (const { at, ...o } of list) { if (!Number.isFinite(at)) throw new Error('each step needs at: metres'); for (const k in o) if (!(k in DEFAULT)) throw new Error(`unknown order "${k}"`); } this.queue = [...list].sort((a, b) => a.at - b.at); this.todo = this.queue.filter(q => q.at >= this.sim.z); return this.queue.length; }
   input() {
     const s = this.sim, o = this.order; while (this.todo.length && s.z >= this.todo[0].at) { const { at, ...n } = this.todo.shift(); this.drive(n); }
-    const g = gates[s.next], k = kickers.find(q => q.z > s.z - 1), trick = (o.jump || o.spin || o.flip || o.grab) && k; let tz = g ? g.z : FINISH + 40, tx = g ? g.x + o.line * 2.4 : centre(FINISH); if (trick && k.z < tz) { tz = k.z; tx = k.x; }
+    const g = gates[s.next], k = kickers.find(q => q.z > s.z - 1), trick = (o.jump || o.spin || o.flip || o.grab) && k; let tz = g ? g.z : FINISH + 40, tx = g ? g.x + o.line * 2.4 : centre(FINISH); if (trick && (k.z < tz || k.z - s.z < 85)) { tz = k.z; tx = k.x; }
     const inp = pilot(s, o.speed / 3.6, { x: tx, z: tz });
     if (o.stop) return { steer: 0, brake: true };
-    if (s.air) { if (s.airT > .1 && o.spin && Math.abs(s.spin) < o.spin * 6.283 - .1) { inp.jump = true; inp.steer = 1; } else inp.jump = false; if (s.airT > .1 && o.flip && Math.abs(s.flip) < Math.abs(o.flip) * 6.283 - .9) { inp.jump = true; inp.flip = Math.sign(o.flip); } inp.grab = o.grab && s.airT > .15 && s.vy > -7; }
+    if (!s.air) this.ramp = trick && k.z - s.z < 5 && Math.abs(s.x - k.x) < 3;   // no tricks off a bump: only from the jump itself
+    if (s.air) { if (!this.ramp) return { ...inp, jump: false }; if (s.airT > .1 && o.spin && Math.abs(s.spin) < o.spin * 6.283 - .1) { inp.jump = true; inp.steer = 1; } else inp.jump = false; if (s.airT > .1 && o.flip && Math.abs(s.flip) < Math.abs(o.flip) * 6.283 - .9) { inp.jump = true; inp.flip = Math.sign(o.flip); } inp.grab = o.grab && s.airT > .15 && s.vy > -7; }
     else if (trick) { const d = k.z - s.z; inp.jump = d > .9 && d < 13; if (d < 13) inp.steer *= .4; }
     return inp;
   }

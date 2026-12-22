@@ -11,5 +11,10 @@ try {
   assert.equal(await ev('document.activeElement.id'), 'go'); await ev("partner.join([{at:0,speed:115}]).joined"); await ev("document.querySelector('#go').click()"); await wait(3200); await key('rawKeyDown', 'ArrowUp', 38); await wait(3500); await shot('rt_tuck');
   const fps = "new Promise(d=>{let n=0,w=0,l=performance.now(),t=l;const f=q=>{const c=performance.now();w=Math.max(w,c-l);l=c;n++;c-t>4000?d({fps:+(n/(c-t)*1000).toFixed(1),worst:+w.toFixed(1),ratio:__fl.S.ratio,z:__fl.sim.z|0,kmh:__fl.sim.speed*3.6|0,tris:__fl.S.renderer.info.render.triangles}):requestAnimationFrame(f)};requestAnimationFrame(f)})";
   console.log(await ev(fps)); await key('keyUp', 'ArrowUp', 38); await key('rawKeyDown', 'ArrowLeft', 37); await wait(700); const e = await ev('__fl.sim.edge'); await shot('rt_carve'); await key('keyUp', 'ArrowLeft', 37); assert(e < -.5, 'left arrow sets the left edge');
+  // A backflip with the real keys, off the big jump at 1540 m
+  await ev("{const s=__fl.sim,k=__fl.W.kickers.find(k=>k.z===1540);s.place(k.x,k.z-26,0,25);window.flip0=s.style;0}"); await key('rawKeyDown', 'Space', 32); await key('rawKeyDown', 'ArrowDown', 40);
+  const until = async (e, ms) => { for (let i = 0; i < ms / 25; i++) { if (await ev(e)) return true; await wait(25); } return false; };
+  const flew = await until('__fl.sim.air', 3000), over = await until('__fl.sim.flip > 5', 2500); await shot('rt_flip'); await key('keyUp', 'Space', 32); await key('keyUp', 'ArrowDown', 40); await until('!__fl.sim.air', 4000);
+  const tr = await ev("({state:__fl.sim.state,style:__fl.sim.style-flip0,said:document.querySelector('#say').textContent})"); console.log('trick', flew, over, JSON.stringify(tr)); assert(flew && over && tr.state === 'run' && tr.style >= 700);
   await key('rawKeyDown', 'Escape', 27); await wait(500); assert.equal(await ev('__fl.mode'), 'pause'); const L = await ev('partner.look()'); console.log(JSON.stringify(L)); assert(L.me.m > 100 && L.joined); assert.deepEqual(errs, []); console.log('ok');
 } finally { p.kill(); }

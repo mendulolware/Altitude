@@ -47,7 +47,7 @@ const pause = () => { if (mode === 'play') { setMode('pause'); audio.c && audio.
 const keys = {}, map = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 't', KeyW: 't', ArrowDown: 'b', KeyS: 'b', Space: 'j', ShiftLeft: 'g', ShiftRight: 'g' };
 addEventListener('keydown', e => { if (map[e.code] && mode === 'play') { keys[map[e.code]] = true; e.preventDefault(); } if (e.repeat) return; if (e.code === 'Escape' || e.code === 'KeyP') mode === 'play' ? pause() : mode === 'pause' && $('#resume').click(); if (e.code === 'KeyR' && (mode === 'play' || mode === 'pause' || mode === 'end')) ride(); if (e.code === 'KeyC') { view = (view + 1) % 2; camSnap = true; } if (e.code === 'KeyM') mute(); });
 addEventListener('keyup', e => { if (map[e.code]) keys[map[e.code]] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; pause(); });
-const input = () => ({ steer: (keys.r ? 1 : 0) - (keys.l ? 1 : 0), tuck: keys.t, brake: keys.b, jump: keys.j, push: keys.t, flip: keys.b ? 1 : keys.t ? -1 : 0, grab: keys.g });
+const input = () => ({ steer: (keys.r ? 1 : 0) - (keys.l ? 1 : 0), tuck: keys.t, brake: keys.b && !keys.j, jump: keys.j, push: keys.t, flip: keys.b ? 1 : keys.t ? -1 : 0, grab: keys.g });
 
 // ---------- frame ----------
 let V3, up, fwd, camP, camL, fov = 60, camRoll = 0, acc = 0, clock = 0, shake = 0, body3;
