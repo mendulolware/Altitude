@@ -6,7 +6,7 @@ const basis = (d, p) => { const y = d.clone().normalize(), z = p.clone().addScal
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), bell = (t, c, w) => Math.exp(-(((t - c) / w) ** 2));
 /** A damped spring: snappy but never teleports, and overshoots a little when z < 1. */
 class Spring { constructor(x, w, z = 1) { Object.assign(this, { x, w, z, v: 0 }); } to(t, dt, a = 0) { const n = Math.ceil(dt * 90), h = dt / n; for (let i = 0; i < n; i++) { this.v += ((t - this.x) * this.w * this.w - 2 * this.z * this.w * this.v + a) * h; this.x += this.v * h; } return this.x; } }
-const POLE = 1.075, TUCK = { hand: [.086, .411, .110], elbow: [.75, -1.046, .70], pit: [.270, .021, .180] };   // the tuck in the chest's frame: wrists under the chin, elbows low, shafts under the chest and out past the thighs
+const POLE = 1.075, TUCK = { hand: [.086, .411, .110], elbow: [.15, -1.046, .70], pit: [.270, .021, .180] };   // the tuck in the chest's frame: wrists under the chin, elbows low, shafts under the chest and out past the thighs
 /** Closest points of the pole h + d t (0..L) and the segment a-b: writes them to p and k, returns t. Runs thousands of times a frame, so it allocates nothing. */
 function segs(h, d, L, a, b, p, k) {
   const ex = b.x - a.x, ey = b.y - a.y, ez = b.z - a.z, wx = h.x - a.x, wy = h.y - a.y, wz = h.z - a.z, E = ex * ex + ey * ey + ez * ez, f = ex * wx + ey * wy + ez * wz, c = d.x * wx + d.y * wy + d.z * wz, g = d.x * ex + d.y * ey + d.z * ez, D = E - g * g;
@@ -83,7 +83,7 @@ root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.r
     // Pole plant: starts as the edges change, on the inside of the new turn.
     if (!sim.air && !crash && u > 5 && Math.sign(sim.edge) !== this.was && Math.abs(sim.edge) > .10) { if (this.was && sim.tuck < .5) this.plant = { side: sim.edge > 0 ? -1 : 1, t: 0 }; this.was = Math.sign(sim.edge); } this.plant.t += dt; const pt = this.plant.t, reach = bell(pt, .13, .11), sweep = bell(pt, .34, .13);
     const buzz = clamp((u - 5) / 25, 0, 1) * (1 - air) * (1 + sim.off + brake), n1 = (Math.sin(T0 * 43) + Math.sin(T0 * 67 + 2)) * .0035 * buzz, n2 = (Math.sin(T0 * 51 + 1) + Math.sin(T0 * 37)) * .0045 * buzz, breath = Math.sin(T0 * (idle || done ? 2.1 : 3.4)) * (idle || done ? .010 : .005);
-    const ball = clamp(Math.abs(sim.flipV) / 6, 0, 1), grab = sim.grab; const h = s.h.to(clamp(sim.leg - .20 * ball - .16 * grab + .085 + .035 * reach + (idle ? .035 : 0) + (done ? .10 : 0) - .22 * up - .17 * air * (1 - ball), .48, 1.01), dt) * (1 - c) + .84 * c + n1 * .6;
+    const ball = clamp(Math.abs(sim.flipV) / 6, 0, 1), grab = sim.grab; const h = s.h.to(clamp(sim.leg - .20 * ball - .16 * grab + .085 + .035 * reach + (idle ? .035 : 0) + (done ? .10 : 0) - .14 * tuck - .22 * up - .17 * air * (1 - ball), .48, 1.01), dt) * (1 - c) + .84 * c + n1 * .6;
     const rz = a => q().setFromAxisAngle(Z, a), rx = a => q().setFromAxisAngle(X, a), ry = a => q().setFromAxisAngle(Y, a);
     // --- skis and boots: wider and staggered as the lean grows, tips following the flight path in the air
     const st = lerp(.140 + .085 * Math.sin(al) + .03 * brake, .17, air), split = side * .15 * Math.sin(al) * (1 - brake), pit = s.pitch.to(sim.air ? clamp(-Math.atan2(sim.vy, Math.hypot(sim.vx, sim.vz)) * .55 - .10, -.35, .45) : 0, dt);
