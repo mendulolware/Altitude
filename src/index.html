@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fall Line</title>
+<meta name="claude:search" content="Fall Line is a 3D downhill ski racing simulator played in the browser. You steer, tuck, brake and jump down a 2.6 km alpine giant slalom course with gates, trees and kickers, racing your own best time. The menu is a yellow lift ticket hanging over a sunlit snowy mountain.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light;--y:#ffc60a;--ink:#14130f;--paper:#fffdf4;--red:#c8140f;--blue:#0f4fae;--pal:#f0783c;font-family:Bahnschrift,"DIN Alternate","Roboto Condensed","Arial Narrow",sans-serif;font-stretch:75%}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:#9db6d6;color:var(--ink)}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+
+/* the lift ticket: menu, pause and result card; while riding, only its stub hangs into view */
+#ticket{position:fixed;z-index:3;top:0;left:clamp(16px,7vw,120px);width:21.5em;font-size:clamp(9.5px,1.74vh,19px);transform-origin:50% -9em;translate:0 0;transition:translate .7s cubic-bezier(.3,1.25,.5,1);filter:drop-shadow(0 .9em 1.1em rgb(20 40 80/.38))}
+@media (prefers-reduced-motion:reduce){#ticket{transition-duration:.01s}}
+#wire{position:absolute;left:50%;top:-30em;width:5em;height:34.3em;margin-left:-2.5em;overflow:visible}
+#card,#stub{background:var(--y);-webkit-mask-composite:source-in;mask-composite:intersect}
+#card{margin-top:2.4em;border-radius:1em 1em 0 0;padding:3.6em 1.5em 1.1em;mask:radial-gradient(circle at 50% 1.7em,#0000 .72em,#000 .76em),radial-gradient(circle at 0 100%,#0000 .55em,#000 .58em) 0 0/51% 100% no-repeat,radial-gradient(circle at 100% 100%,#0000 .55em,#000 .58em) 100% 0/51% 100% no-repeat;mask-composite:intersect,add}
+#stub{position:relative;border-radius:0 0 1em 1em;padding:1.15em 1.5em 1.3em;mask:radial-gradient(circle at 0 0,#0000 .55em,#000 .58em) 0 0/51% 100% no-repeat,radial-gradient(circle at 100% 0,#0000 .55em,#000 .58em) 100% 0/51% 100% no-repeat;mask-composite:add}
+#stub::before{content:"";position:absolute;inset:0 1em auto;border-top:2px dashed rgb(20 19 15/.55)}
+h1{font-size:6.05em;line-height:.8;font-weight:700;letter-spacing:-.025em;margin-left:-.03em}
+.top{display:flex;justify-content:space-between;border-bottom:2px solid;padding-bottom:.35em;margin-bottom:.9em;font-weight:600}
+.mid{display:grid;grid-template-columns:9.3em 1fr;gap:1.1em;margin-top:1.1em}
+.map{background:var(--ink);border-radius:.45em;display:block;width:100%;height:14.4em}
+#contours{fill:none;stroke:#fff;stroke-opacity:.2;stroke-width:.8}#run{fill:none;stroke:#fff;stroke-width:5}#run2{fill:none;stroke:var(--y);stroke-width:2.4}#tg{fill:var(--ink)}
+dl{display:grid;align-content:space-between}dt{font-size:.88em}dd{font-size:1.75em;line-height:1;font-weight:700}
+#keys{display:grid;grid-template-columns:auto 1fr;gap:.18em .8em;margin-top:1em;padding-top:.8em;border-top:2px solid;font-size:.95em}#keys b{font-weight:700}#keys .ar{font-family:'Segoe UI Symbol',system-ui,sans-serif;font-stretch:normal}
+#bars{fill:var(--ink)}.bar{display:block;width:100%;height:2.3em;margin-top:.95em}
+.btns{display:grid;grid-auto-flow:column;gap:.6em}
+.go{background:var(--ink);color:var(--y);font-size:1.55em;font-weight:700;padding:.42em .6em;border-radius:.28em;min-height:44px;translate:0 0;transition:background-color .15s,color .15s}
+.go:hover{background:var(--paper);color:var(--ink)}.go:active{background:#fff;translate:0 2px}
+#snd{display:block;margin:.55em auto -.4em;min-height:32px;padding:0 1em;text-decoration:underline;text-underline-offset:.2em}
+[hidden]{display:none!important}
+#stamp{position:absolute;z-index:2;left:1.1em;right:1.1em;top:17.6em;padding:.7em .8em .75em;border:.28em solid var(--red);border-radius:.6em;color:var(--red);background:var(--paper);rotate:-7deg;text-align:center;font-weight:700}
+#stampT{display:block;font-size:4.5em;line-height:.95;font-variant-numeric:tabular-nums}#stampN{font-size:1.4em}#res{color:var(--ink);font-weight:500;margin-top:.35em}
+@media (prefers-reduced-motion:no-preference){[data-mode=end] #stamp{animation:st .32s cubic-bezier(.2,1.5,.5,1) both .45s}@keyframes st{from{opacity:0;scale:1.9}}}
+.live{display:none;grid-template-columns:1fr auto;align-items:end;column-gap:1em}
+#time{font-size:3.35em;line-height:.9;font-weight:700;font-variant-numeric:tabular-nums}#delta{font-size:1.5em;font-weight:700;min-height:1.1em;font-variant-numeric:tabular-nums}.fast{color:#0b5a2a}.slow{color:var(--red)}
+#gap{grid-column:1/3;font-weight:700}#duel{color:var(--ink)}
+.live p:nth-child(4){text-align:right}.live p:nth-child(3){grid-column:1/3;font-weight:600;margin-top:.35em}
+[data-mode=play] #ticket{translate:0 calc(-100% + 9.4em)}[data-mode=play]:has(#gap:not([hidden])) #ticket{translate:0 calc(-100% + 11em)}[data-mode=play] .rest,[data-mode=play] #snd{display:none}[data-mode=play] .live{display:grid}
+[data-mode=load] #ticket,[data-mode=error] #ticket{translate:0 -120%}
+
+/* riding instruments: a flexing ski for speed, the real course line for progress */
+#hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .4s}[data-mode=play] #hud{opacity:1}
+#blade{position:absolute;left:50%;bottom:max(18px,3vh);width:min(372px,74vw);margin-left:calc(min(372px,74vw)/-2);transform-origin:50% 88%;text-align:center}
+#speed{display:block;font-size:clamp(64px,12vh,124px);line-height:.74;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--ink);-webkit-text-stroke:.13em var(--paper);paint-order:stroke fill;filter:drop-shadow(0 2px 3px rgb(20 40 80/.35))}
+#speed small{font-size:.2em;letter-spacing:0;-webkit-text-stroke-width:.34em;margin-left:.35em}
+#blade svg{display:block;width:100%;overflow:visible;margin-top:-6px;filter:drop-shadow(0 3px 3px rgb(20 40 80/.35))}#ski{fill:var(--y);stroke:var(--ink);stroke-width:3;stroke-linejoin:round}
+#line{position:absolute;right:max(20px,2.4vw);top:50%;translate:0 -50%;height:min(76vh,640px)}
+#line svg{height:100%;overflow:visible;filter:drop-shadow(0 1px 2px rgb(20 40 80/.4))}
+#fallBack{fill:none;stroke:var(--paper);stroke-width:9;stroke-linecap:round;stroke-linejoin:round}#fall{fill:none;stroke:var(--ink);stroke-width:4;stroke-dasharray:1;stroke-dashoffset:1}
+#fg circle{stroke:var(--paper);stroke-width:1.6}#fg .r{fill:var(--red)}#fg .b{fill:var(--blue)}#fg .ok{fill:var(--ink)}#fg .no{fill:var(--paper);stroke:var(--red);stroke-width:2.4}
+#pal path{fill:var(--pal);stroke:var(--ink);stroke-width:2.2;stroke-linejoin:round}#me path{fill:var(--y);stroke:var(--ink);stroke-width:2.4;stroke-linejoin:round}#left{position:absolute;right:0;top:100%;margin-top:6px;white-space:nowrap}
+.tag,#left{background:var(--paper);font-weight:700;padding:.2em .6em;border-radius:.3em;font-variant-numeric:tabular-nums}
+#say{position:absolute;left:0;right:0;top:17vh;display:grid;justify-items:center;font-size:clamp(20px,3.6vh,36px)}.tag{background:var(--y);box-shadow:0 3px 10px rgb(20 40 80/.3)}.tag.pal,#chat{background:var(--pal);color:var(--ink)}.tag.bad{background:var(--red);color:#fff}
+@media (prefers-reduced-motion:no-preference){.tag{animation:tg .22s cubic-bezier(.2,1.4,.5,1)}@keyframes tg{from{scale:.6;opacity:0}}}
+
+#chat{position:fixed;z-index:4;right:max(90px,9vw);top:max(20px,3vh);max-width:min(26em,44vw);padding:.5em .8em;border-radius:.4em;font-size:clamp(16px,2.4vh,24px);font-weight:600;box-shadow:0 3px 10px rgb(20 40 80/.3)}
+#load{--p:0;position:fixed;inset:0;z-index:5;background:var(--y);display:grid;place-content:center;justify-items:center;gap:1.4em;transition:opacity .6s,visibility .6s}
+#load p{font-size:20px;font-weight:600;max-width:34ch;text-align:center;text-wrap:balance}#load h2{font-size:clamp(64px,15vw,190px);line-height:.8;letter-spacing:-.03em}
+#load i{display:block;width:min(420px,70vw);height:12px;border:3px solid;border-radius:9px;padding:0;overflow:hidden}#load i::before{content:"";display:block;height:100%;background:currentColor;transform-origin:0 0;scale:var(--p) 1}
+body:not([data-mode=load],[data-mode=error]) #load{opacity:0;visibility:hidden}
+@media (max-width:640px){#ticket{left:50%;margin-left:-10.75em;font-size:min(3.6vw,1.9vh)}[data-mode=play] #ticket{left:12px;margin-left:0}}
+</style>
+</head>
+<body data-mode="load">
+<canvas id="view" aria-label="3D view of the ski run"></canvas>
+<div id="hud" aria-hidden="true">
+  <div id="say" role="status"></div>
+  <div id="line"><svg viewBox="0 0 60 600"><path id="fallBack"/><path id="fall" pathLength="1"/><g id="fg"></g><g id="pal"><path d="M-9 -8L9 -8L0 7Z"/></g><g id="me"><path d="M-11 -9L11 -9L0 9Z"/></g></svg><span id="left"></span></div>
+  <div id="blade"><span id="speed"><span id="kmh">0</span><small>km/h</small></span><svg viewBox="0 0 372 60"><path id="ski"/></svg></div>
+</div>
+<p id="chat" role="status" hidden></p>
+<main id="ticket">
+  <svg id="wire" viewBox="0 0 50 343" aria-hidden="true"><path d="M25 0V262C25 300 8 306 10 324C12 344 38 344 40 324C42 306 25 300 25 262" fill="none" stroke="#5c6470" stroke-width="3.4"/><path d="M24 0V262" stroke="#e9eef5" stroke-width="1"/></svg>
+  <div id="card">
+    <div class="top"><span>Day pass</span><span id="date"></span></div>
+    <h1>Fall<br>Line</h1>
+    <div class="mid"><svg class="map" viewBox="0 0 152 240" preserveAspectRatio="xMidYMid slice" aria-label="Map of the run"><g id="contours"></g><path id="run"/><path id="run2"/><g id="tg"></g></svg>
+      <dl><div><dt>Length</dt><dd>2.6 km</dd></div><div><dt>Vertical drop</dt><dd id="drop"></dd></div><div><dt>Gates</dt><dd id="gates"></dd></div><div><dt>Your best</dt><dd id="best"></dd></div></dl></div>
+    <div id="keys"><b class="ar">← →</b><span>Set your edges and carve</span><b class="ar">↑</b><span>Tuck for speed</span><b class="ar">↓</b><span>Hockey stop</span><b>Space</b><span>Hold off a jump. In the air: ← → spin, ↓ backflip, ↑ frontflip</span><b>Shift</b><span>Grab your ski in the air</span><b>C / R / Esc</b><span>Helmet view, restart, pause</span></div>
+    <svg class="bar" viewBox="0 0 300 44" preserveAspectRatio="none" aria-hidden="true"><g id="bars"></g></svg>
+  </div>
+  <div id="stub">
+    <div class="live"><p id="time">0:00.00</p><p id="delta"></p><p>Gates <span id="count"></span></p><p>Style <span id="style"></span></p><p id="gap" hidden></p></div>
+    <div class="btns rest"><button class="go" id="go">Drop in</button><button class="go" id="resume" hidden>Resume</button><button class="go" id="again" hidden>Ride again</button></div>
+    <button id="snd" aria-pressed="true">Sound on</button>
+  </div>
+  <div id="stamp" role="status" hidden><span id="stampT"></span><span id="stampN"></span><p id="res"></p><p id="duel" hidden></p></div>
+</main>
+<div id="load"><h2>Fall Line</h2><i></i><p id="loadT">Opening the lift</p></div>
+<script type="module">/*BUNDLE*/</script>
+</body>
+</html>

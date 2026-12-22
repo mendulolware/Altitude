@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.claude/
+# renders, logs and test output
+shots/
+# intermediate Blender files, rebuilt by the scripts in blender/
+blender/__pycache__/
+assets/*_draft.glb
+*.blend
+*.blend[0-9]

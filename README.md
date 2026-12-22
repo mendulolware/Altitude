@@ -1,0 +1,56 @@
+# Fall Line
+
+An extreme sports game that runs in the browser. Drop 930 m down a 2.6 km alpine course, carve 38 gates, and throw flips, spins and grabs off nine jumps.
+
+![Carving through the course](docs/carve.jpg)
+
+![Backflip off a jump](docs/backflip.jpg)
+
+## Play
+
+You need [Node.js](https://nodejs.org) 22 or newer and a browser with WebGL 2.
+
+```
+npm install
+npm start
+```
+
+Then open http://localhost:4173. The build also writes `dist/Fall Line.html`, a single file that runs offline by double click.
+
+| Key | On snow | In the air |
+|---|---|---|
+| ← → | Carve | With Space: spin |
+| ↑ | Tuck | With Space: frontflip |
+| ↓ | Hockey stop | With Space: backflip |
+| Space | Hold and release to jump, or hold off a kicker | Hold to rotate, let go to land |
+| Shift | | Grab |
+| C / R / Esc / M | Helmet view, restart, pause, mute | |
+
+A missed gate costs 2 seconds. Landed tricks score Style, and each different element in one jump multiplies the score. Land upside down or sideways and you fall.
+
+## How it works
+
+- `src/physics.js`: force-based skiing at 120 steps a second. The body rides a sprung leg over a ski whose sideways grip depends on how hard it is pressed into the snow.
+- `src/rig.js`: poses the skeleton from those forces with springs and inverse kinematics. There are no animation clips.
+- `src/world.js`: the mountain as one height function shared by physics, rendering and props.
+- `src/scene.js`: three.js rendering, including the snow, cloth and mountain shaders.
+- `src/partner.js`: a second skier that follows orders through `window.partner`.
+- `blender/`: every model, written as Blender 5.3 Python scripts. The skier's clothing is cut oversized and settled with cloth simulation, then baked.
+
+## Test
+
+```
+npm test            # physics, scoring and the second skier
+npm run test:play   # plays the built game in Chrome or Edge with real key presses (Windows)
+```
+
+## Rebuild the models
+
+The finished models are in `assets/`, so you only need this to change them. `run.sh` expects Blender 5.3 at its default Windows path, and the bakes need an NVIDIA RTX card.
+
+```
+G=jacket sh run.sh cloth && G=bib sh run.sh cloth && G=pants sh run.sh cloth
+sh run.sh skier
+for i in 0 1 2; do ONE=$i sh run.sh rocks; done; sh run.sh rocks_join
+sh run.sh trees; sh run.sh props; sh run.sh mountains
+```
