@@ -177,9 +177,9 @@ def stitch(x,along,off,gate=1.):return aa(np.abs(np.abs(x)-off)-.0006,.0005)*(np
 def dust(c,r,P,k,sd,lo=.05):
     """Powder caught on the surface."""
     g=fbm(P*26,3,sd);m=np.clip(sstep(lo+.12,.5,g+.55*fbm(P*150,3,sd+9))*.9+sstep(.42,.60,noise(P*430,sd+3))*sstep(-.1,.3,g)*.5,0,1)*k;return mix(c,V(.80,.84,.90),m),r+(.85-r)*m
-YEL=V(1.0,.565,.004);NIGHT=V(.016,.022,.040);ICE=V(.60,.69,.80)
+YEL=V(1.0,.565,.004);NIGHT=V(.016,.022,.040);ICE=V(.115,.235,.43)
 def smoke(P,q,sd):
-    """Night to ice, breaking up like cold smoke."""
+    """Night to glacier blue, breaking up like cold smoke. Kept dark: a pale leg reads as a hole against snow."""
     n=fbm(P*V(9,9,6),4,sd);g=noise(P*V(620,620,380),sd+7)*.6+noise(P*V(240,240,150),sd+8)*.4;w=sstep(-.15,.45,fbm(P*V(26,26,15),3,sd+9));m=q+.34*n;return np.clip(sstep(.34,.95,m)+sstep(.12,.55,g)*w*sstep(.22,.62,m)*.42,0,1)
 def c_suit(P):
     A=absx(P);z=P[:,2]-U;h,k,a=J['hip'],J['kn'],J['an'];s,e,w=J['sh'],J['el'],J['wr'];c,r,m=flat(P,NIGHT,.70);sg=np.where(P[:,0]>0,1,-1);armz=(A[:,0]>.21)&(z>1.08);lg=(z<.96)&~armz
@@ -191,7 +191,7 @@ def c_suit(P):
     # wordmark down the front of the thigh, the mark on each upper arm
     d=(k-h)/np.linalg.norm(k-h);f=V(.55,-1,0);f=f-d*(f@d);f/=np.linalg.norm(f);ac=np.cross(d,f);L=np.linalg.norm(k-h);p_=A-h;front=(p_@f)>.02;W_=decal('cold',-sg*(t-.47)*L,p_@ac,.036)*front*(t<1)*lg;c=mix(c,V(.86,.87,.88),W_)
     da=(e-s)/np.linalg.norm(e-s);fa_=np.cross(da,V(0,1,0));fa_/=np.linalg.norm(fa_);fa_=fa_*np.sign(fa_[2]);y_=A[:,1]-(s+(e-s)*np.clip(ta,0,1)[:,None])[:,1];mk=decal('mark',y_*sg,-(ta-.46)*np.linalg.norm(e-s),.062)*armz*(((A-s)@fa_)>0)*(ta<.9);c=mix(c,YEL,mk)
-    c=mix(c,INK*1.6,aa(np.abs(P[:,0])-.0050)*(P[:,1]<-.03)*(z>.98)*(z<1.5));c=c*(1+.10*fbm(P*18,3,40))[:,None];c,r=dust(c,r,P,.28*sstep(.60,.30,P[:,2])*lg,45,.15);return c,r,m
+    c=mix(c,INK*1.6,aa(np.abs(P[:,0])-.0050)*(P[:,1]<-.03)*(z>.98)*(z<1.5));c=c*(1+.10*fbm(P*18,3,40))[:,None];c,r=dust(c,r,P,.16*sstep(.50,.30,P[:,2])*lg,45,.2);return c,r,m
 def c_bib(P):
     c,r,m=flat(P,YEL,.60);z=P[:,2]-U;b=P[:,1]>.01;u=np.where(b,-P[:,0],P[:,0]);v=z-1.235;band=aa(z-1.150);c=mix(c,V(.84,.85,.84),band);c=mix(c,INK,aa(np.abs(z-1.150)-.0016))
     ink=np.where(b,decal('bib_back',u,v,.40),decal('bib_front',u,v,.40))*(np.abs(P[:,0])<.150);c=mix(c,NIGHT,ink);r=r-.12*ink;c=mix(c,INK,aa(-(trim(P)+.0113)));return c*(1+.05*fbm(P*22,3,42))[:,None],r,m
@@ -205,7 +205,7 @@ def c_lens(P):
 def c_strap(P):
     c,r,m=flat(P,INK,.8);zc=H[2]-.02+(P[:,1]-H[1])*.10;sg=np.where(P[:,0]>0,1,-1);c=mix(c,YEL,decal('cold',(P[:,1]-H[1]-.03)*sg,P[:,2]-zc,.017)*(np.abs(P[:,0])>.05));c=mix(c,YEL,aa(np.abs(np.abs(P[:,2]-zc)-.0165)-.0012));cl=np.abs(P[:,1]-H[1]-.145)<.02;c[cl]=INK*1.5;return c,np.where(cl,.4,r),m
 def c_glove(P):
-    Q=P-HAND;x,y,z=Q.T;c,r,m=flat(P,V(.034,.034,.036),.56);s=gseam(Q);hand=y<.064;c=mix(c,V(.78,.80,.81),aa(-s)*hand*aa(-.0035-y));c=mix(c,INK*1.2,aa(-s)*aa(y+.0035));r=np.where(s>0,.46,r)
+    Q=P-HAND;x,y,z=Q.T;c,r,m=flat(P,V(.058,.058,.062),.50);s=gseam(Q);hand=y<.064;c=mix(c,V(.78,.80,.81),aa(-s)*hand*aa(-.0035-y));c=mix(c,INK*1.2,aa(-s)*aa(y+.0035));r=np.where(s>0,.46,r)
     c=mix(c,YEL,aa(np.abs(s-.0035)-.0021)*hand*aa(-.0035-y));c=mix(c,THREAD*1.6,stitch(s+.0035,y*.9+z*.6,.0,hand*(y>-.004)));bar=(x>.0385)&(np.abs(z)<.0385)&(y>-.021)&(np.abs(np.mod(y+.003,.018)-.009)<.0074)&(y<.0325);c[bar]=INK;r=np.where(bar,.30,r)
     th=(z>.030)&(s<-.004)&(y<.022)&(y>-.020);c=mix(c,YEL,th*aa(np.abs(y-.001)-.0115)*aa(.034-z));cuff=y>.064;c[cuff]=NIGHT*1.3;r=np.where(cuff,.62,r);an=np.arctan2(z,x);rr=np.hypot(x,z)
     c=mix(c,V(.84,.85,.86),aa(np.abs(y-.1105)-.0022)*(rr>.043));tab=(np.abs(y-.081)<.0128)&(rr>.0445)&(np.abs(an-1.15)<.56);c[tab]=YEL;c=mix(c,INK,tab*aa(np.abs(np.abs(y-.081)-.0098)-.0005))
@@ -265,7 +265,7 @@ part('helmet',small(helmet),(-.16,-.21,1.51),(.16,.20,1.90),.0016,.0040,smallc(c
 part('lens',small(goggle_lens),(-.13,-.18,1.61),(.13,0,1.80),.0018,.0034,smallc(c_lens),'head',None,.35,slot='lens')
 part('frame',small(goggle_frame),(-.13,-.18,1.61),(.13,0,1.80),.0018,.0034,lambda P:flat(P,INK*1.3,.45),'head',None,.35)
 part('strap',small(strap),(-.16,-.21,1.59),(.16,.22,1.81),.0016,.0032,smallc(c_strap),'head',None,.35,slot='cloth')
-part('gaiter',gaiter,(-.12,-.17,1.44),(.12,.12,1.78),.0024,.007,lambda P:dust(*flat(P,CHAR*.8,.85)[:2],P,.45*sstep(-.09,-.125,P[:,1]),49,.05)+(np.zeros(len(P)),),'neckhead',gaiter_det,slot='cloth')
+part('gaiter',gaiter,(-.12,-.17,1.44),(.12,.12,1.78),.0024,.007,lambda P:flat(P,NIGHT*1.5,.85),'neckhead',gaiter_det,slot='cloth')
 def pair(name,*a,bone,**k):
     part(name,*a,bone,**k);h,l,c,b,sl=PARTS[-1];l.name=name+'_L';PARTS[-1][3]=bone+'_L';PARTS.append([None,mirror_ob(l,name+'_R'),c,bone+'_R',sl])
 hx=HAND
