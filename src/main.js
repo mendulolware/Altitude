@@ -87,12 +87,13 @@ const R = () => Math.random() - .5;
 function snow(pow, a, sim = me.sim) { const c = Math.cos(sim.yaw), s = Math.sin(sim.yaw), o = R() * .7, l = R() * 1.6; S.puff(sim.x + c * o + s * l, sim.y + .05, sim.z - s * o + c * l, sim.vx * .45 + R() * 3.2 * pow, Math.random() * 2.6 * pow, sim.vz * .45 + R() * 3.2 * pow, .10 + Math.random() * .30, a * Math.random(), .5 + Math.random() * .9); }
 function spray(dt, sim = me.sim) {
   if (sim.air || sim.state === 'ready' || sim.speed < 2) return; const v = sim.speed, k = Math.min(1, Math.abs(sim.lat) / 22) * .9 + Math.min(1, Math.abs(sim.skid) * 2.2) + sim.brake * 1.2 + sim.off * .8, n = Math.min(26, (k * v * 1.5 + v * .05) * dt * 26), sd = Math.sign(sim.edge) || 1, c = Math.cos(sim.yaw), s = Math.sin(sim.yaw);
-  for (let i = 0; i < n || Math.random() < n - i; i++) { if (i > 30) break; const l = -.75 + Math.random() * 1.2, o = sd * (.12 + Math.random() * .16), out = (sim.brake > .5 ? .2 : 1) * sd * (.6 + Math.random() * 2.6) * k * (.5 + v * .06), f = .42 + Math.random() * .3;
+  for (let i = 0; i < n || Math.random() < n - i; i++) { if (i > 30) break; const l = -.75 + Math.random() * 1.2, o = sd * (.12 + Math.random() * .16), stop = sim.brake > .5, out = stop ? (Math.random() - .5) * (2 + v * .30) : sd * (.6 + Math.random() * 2.6) * k * (.5 + v * .06), f = stop ? .55 + Math.random() * .75 : .42 + Math.random() * .3;   // a hockey stop throws a fan ahead of the skis
     S.puff(sim.x + c * o + s * l, sim.y + .04, sim.z - s * o + c * l, sim.vx * f + c * out + R(), .4 + Math.random() * (1.1 + v * .085) * k, sim.vz * f - s * out + R(), .05 + Math.random() * .27, .30 + .45 * Math.random(), .30 + Math.random() * .75); }
 }
 function trackSkis({ sim, track: prevTrack } = me) {
-  const c = Math.cos(sim.yaw), s = Math.sin(sim.yaw); for (const i of [0, 1]) { const o = i ? -.155 : .155; if (sim.air || sim.state === 'ready') { prevTrack[i] = null; continue; }
-    const w = .036 + Math.abs(Math.sin(sim.skid)) * .42 + sim.brake * .5 + Math.abs(sim.edge) * .02 + (sim.state === 'crash' ? .08 : 0), d = Math.atan2(sim.vx, sim.vz), e = { x: sim.x + c * o - s * .3, z: sim.z - s * o - c * .3, rx: Math.cos(d), rz: -Math.sin(d), w: Math.min(.6, w), up: .008 + .010 * i }, p = prevTrack[i];
+  const c = Math.cos(sim.yaw), s = Math.sin(sim.yaw); const w = .036 + Math.abs(Math.sin(sim.skid)) * .42 + sim.brake * .5 + Math.abs(sim.edge) * .02 + (sim.state === 'crash' ? .08 : 0), one = clamp((w - .10) / .08, 0, 1);   // sideways skis sweep one shared band, not two
+  for (const i of [0, 1]) { const o = (i ? -.155 : .155) * (1 - one); if (i && one === 1 || sim.air || sim.state === 'ready') { prevTrack[i] = null; continue; }
+    const d = Math.atan2(sim.vx, sim.vz), e = { x: sim.x + c * o - s * .3, z: sim.z - s * o - c * .3, rx: Math.cos(d), rz: -Math.sin(d), w: Math.min(.6, w), up: .008 + .035 * one }, p = prevTrack[i];
     if (!p) prevTrack[i] = e; else if (Math.hypot(e.x - p.x, e.z - p.z) > .3) { S.track(p, e); prevTrack[i] = e; } }
 }
 function pose(dt, w = me) {

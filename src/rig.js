@@ -25,11 +25,11 @@ root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.r
     this.aimed = { L: null, R: null }; this.shift = { L: v(), R: v() }; this.hand = { L: [S(.4, 17, .52), S(.1, 17, .5), S(.45, 17, .52)], R: [S(-.4, 17, .52), S(.1, 17, .5), S(.45, 17, .52)] }; this.t = 0; this.plant = { side: 1, t: 9 }; this.was = 0; this.rise = 9; this.loose = null; this.seen = 'ready';
   }
   /** The bindings let go: each ski flies, bounces and slides on its own. */
-  release(sim) { if (!this.b.ski_L) return; this.root.updateMatrixWorld(true); this.loose = {}; for (const [n, sx] of [['L', 1], ['R', -1]]) { const p = v(), r = q(), b = this.b['ski_' + n]; p.copy(b.dp).applyMatrix4(this.root.matrixWorld); r.copy(this.root.quaternion).multiply(b.dq); const R = () => Math.random() - .5; this.loose[n] = { p, r, v: v(sim.vx * (.75 + R() * .3) + sx * 1.6, Math.max(0, sim.vy) + 1.8 + Math.random() * 2, sim.vz * (.75 + R() * .3)), w: v(R() * 9, sx * 5 + R() * 6, R() * 12) }; } }
+  release(sim) { if (!this.b.ski_L) return; this.root.updateMatrixWorld(true); this.loose = {}; for (const [n, sx] of [['L', 1], ['R', -1]]) { const p = v(), r = q(), b = this.b['ski_' + n]; p.copy(b.dp).applyMatrix4(this.root.matrixWorld); r.copy(this.root.quaternion).multiply(b.dq); const R = () => Math.random() - .5; this.loose[n] = { p, r, v: v(sim.vx * (.98 + R() * .12) + sx * 1.3, sim.vy + .8 + Math.random() * 1.4, sim.vz * (.98 + R() * .12)), w: v(R() * 9, sx * 5 + R() * 6, R() * 12) }; } }
   fly(dt) {
     const inv = this.root.matrixWorld.clone(); inv.compose(this.root.position, this.root.quaternion, v(1, 1, 1)).invert(); const iq = this.root.quaternion.clone().invert();
     for (const n in this.loose) { const k = this.loose[n], b = this.b['ski_' + n]; k.v.y -= 9.81 * dt; k.p.addScaledVector(k.v, dt); const a = k.w.length(); if (a > .01) k.r.premultiply(q().setFromAxisAngle(k.w.clone().divideScalar(a), a * dt)); const g = height(k.p.x, k.p.z) + .015;
-      if (k.p.y < g) { k.p.y = g; const m = v(...normal(k.p.x, k.p.z)), vn = k.v.dot(m); if (vn < 0) k.v.addScaledVector(m, -vn * (vn < -1.5 ? 1.35 : 1)); const f = Math.exp(-1.5 * dt); k.v.multiplyScalar(f); k.w.multiplyScalar(Math.exp(-6 * dt)); const upv = v(0, 1, 0).applyQuaternion(k.r); k.r.premultiply(q().slerp(q().setFromUnitVectors(upv, m), 1 - Math.exp(-7 * dt))); }
+      if (k.p.y < g) { k.p.y = g; const m = v(...normal(k.p.x, k.p.z)), vn = k.v.dot(m); if (vn < 0) k.v.addScaledVector(m, -vn * (vn < -1.5 ? 1.35 : 1)); const f = Math.exp(-.75 * dt); k.v.multiplyScalar(f); k.w.multiplyScalar(Math.exp(-6 * dt)); const upv = v(0, 1, 0).applyQuaternion(k.r); k.r.premultiply(q().slerp(q().setFromUnitVectors(upv, m), 1 - Math.exp(-7 * dt))); }
       b.dp.copy(k.p).applyMatrix4(inv); b.dq.copy(iq).multiply(k.r); }
   }
   put(n, pos, dq) { const b = this.b[n]; b.dp.copy(pos); b.dq.copy(dq); }
@@ -83,7 +83,7 @@ root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.r
     // Pole plant: starts as the edges change, on the inside of the new turn.
     if (!sim.air && !crash && u > 5 && Math.sign(sim.edge) !== this.was && Math.abs(sim.edge) > .10) { if (this.was && sim.tuck < .5) this.plant = { side: sim.edge > 0 ? -1 : 1, t: 0 }; this.was = Math.sign(sim.edge); } this.plant.t += dt; const pt = this.plant.t, reach = bell(pt, .13, .11), sweep = bell(pt, .34, .13);
     const buzz = clamp((u - 5) / 25, 0, 1) * (1 - air) * (1 + sim.off + brake), n1 = (Math.sin(T0 * 43) + Math.sin(T0 * 67 + 2)) * .0035 * buzz, n2 = (Math.sin(T0 * 51 + 1) + Math.sin(T0 * 37)) * .0045 * buzz, breath = Math.sin(T0 * (idle || done ? 2.1 : 3.4)) * (idle || done ? .010 : .005);
-    const ball = clamp(Math.abs(sim.flipV) / 6, 0, 1), grab = sim.grab; const h = s.h.to(clamp(sim.leg - .20 * ball - .16 * grab + .085 + .035 * reach + (idle ? .035 : 0) + (done ? .10 : 0) - .22 * up, .48, 1.01), dt) * (1 - c) + .84 * c + n1 * .6;
+    const ball = clamp(Math.abs(sim.flipV) / 6, 0, 1), grab = sim.grab; const h = s.h.to(clamp(sim.leg - .20 * ball - .16 * grab + .085 + .035 * reach + (idle ? .035 : 0) + (done ? .10 : 0) - .22 * up - .17 * air * (1 - ball), .48, 1.01), dt) * (1 - c) + .84 * c + n1 * .6;
     const rz = a => q().setFromAxisAngle(Z, a), rx = a => q().setFromAxisAngle(X, a), ry = a => q().setFromAxisAngle(Y, a);
     // --- skis and boots: wider and staggered as the lean grows, tips following the flight path in the air
     const st = lerp(.140 + .085 * Math.sin(al) + .03 * brake, .17, air), split = side * .15 * Math.sin(al) * (1 - brake), pit = s.pitch.to(sim.air ? clamp(-Math.atan2(sim.vy, Math.hypot(sim.vx, sim.vz)) * .55 - .10, -.35, .45) : 0, dt);
@@ -95,14 +95,15 @@ root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.r
     // --- trunk: hips drop inside, the spine angles back over the outside ski, shoulders stay toward the fall line
     const fold = clamp((.86 - h) / .42, 0, 1), fa = s.fa.to(clamp(sim.fwd * .012, -.12, .05), dt), P = v(0, h, -.085 - .10 * fold - .05 * tuck + fa * .4).applyQuaternion(rz(lean * .94));
     const fall = clamp(wrap(-sim.yaw), -1, 1) * .34 * (1 - brake) * (1 - air) * (idle || done ? 0 : 1), tw = s.tw.to(fall + lean * .20 - sb * .92 + (this.plant.side * -.10 * sweep), dt);
-    const pq = rz(lean * .80).multiply(ry(tw * .38)).multiply(rx(.22 + .34 * fold + .10 * tuck + (done ? .04 : 0))); this.put('pelvis', P, pq);
-    const bend = s.bend.to(lerp(.50 + .42 * fold, 1.32, tuck) + .10 * al + .16 * air + .55 * ball + .30 * grab - .10 * brake - fa * .8 - (idle ? .20 : 0) - (done ? .34 : 0) + .35 * up + .05 * reach, dt, jolt * 14) + (crash ? c * (.15 + .3 * Math.sin(sim.crashT * 5)) : 0);
+    const pq = rz(lean * .80).multiply(ry(tw * .38)).multiply(rx(.22 + .34 * fold + .10 * tuck + (done ? .04 : 0) + .12 * air)); this.put('pelvis', P, pq);
+    const bend = s.bend.to(lerp(.50 + .42 * fold, 1.32, tuck) + .10 * al + .34 * air + .55 * ball + .30 * grab - .10 * brake - fa * .8 - (idle ? .20 : 0) - (done ? .34 : 0) + .35 * up + .05 * reach, dt, jolt * 14) + (crash ? c * (.15 + .3 * Math.sin(sim.crashT * 5)) : 0);
     const cq = rz(lean * .44).multiply(ry(tw)).multiply(rx(bend + n2 + breath)); this.child('spine', 'pelvis', pq.clone().slerp(cq, .5)); this.child('chest', 'spine', cq);
     // Eyes go to the next gate well before the body does, and the head stays nearly level.
     const g = gates[sim.next], gy = g && !idle ? clamp(wrap(Math.atan2(g.x - sim.x, Math.max(6, g.z - sim.z)) - sim.yaw - sb * 1.12), -1, 1) : done ? .55 * Math.sin(T0 * .8) : .25 * Math.sin(T0 * .5), look = s.look.to(gy, dt);
     const hq = rz(lean * .12).multiply(ry(crash ? tw : lerp(tw, look, .85))).multiply(rx(lerp(.10, .02, tuck) + n1 + breath * .5 + (crash ? .3 : 0))); this.child('neck', 'chest', cq.clone().slerp(hq, .5)); this.child('head', 'neck', hq);
     // --- limbs: a hard turn opens the tuck, as it does on a real racer
-    const tk = (this.fp ? 0 : 1) * tuck * (1 - clamp((al - .30) / .35, 0, 1)), mid = rz(lean * .50).multiply(ry(tw * .9));
+    this.folded = !this.fp && tuck > (this.folded ? .25 : .40) && al < (this.folded ? .55 : .35); this.fold = clamp((this.fold || 0) + (this.folded ? 1 : -1) * dt / .50, 0, 1);   // all in or all out: a half tuck drags the poles across the legs
+    const tk = this.fold * this.fold * (3 - 2 * this.fold), mid = rz(lean * .50).multiply(ry(tw * .9));
     for (const [n, sx] of [['L', 1], ['R', -1]]) {
       const an = v(sx * .14, .17, 0), ft = this.b['foot_' + n], inn = sx * side < 0 ? 1 : 0; this.child('thigh_' + n, 'pelvis'); const ankle = an.clone().sub(ft.p).applyQuaternion(ft.dq).add(ft.dp);
       this.limb('thigh_' + n, 'shin_' + n, an, ankle, v(sx * (.10 - .10 * tuck) - lean * .55, .10, 1), this.hint);
@@ -111,7 +112,7 @@ root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.r
     for (const [n, sx] of [['L', 1], ['R', -1]]) {
       const ft = this.b['foot_' + n], inn = sx * side < 0 ? 1 : 0, out = v(sx, 0, 0).applyQuaternion(mid);
       const pl = this.plant.side === sx ? 1 : 0, bal = air * (.05 * Math.sin(T0 * 5.3 + sx) + .04 * Math.sin(T0 * 3.1 + sx * 2));
-      const T = v(sx * lerp(lerp(.36 + .05 * al, .118, tk), .52, Math.max(air, brake * .8)), lerp(lerp(.16, .225, tk), .16, air) + inn * al * .15 - (1 - inn) * al * .06 + bal, lerp(lerp(.40, .622, tk), .30, air) + (inn ? .06 : -.03) * al);
+      const T = v(sx * lerp(lerp(.36 + .05 * al, .118, tk), lerp(.52, .43, air), Math.max(air, brake * .8)), lerp(lerp(.16, .225, tk), .16, air) + inn * al * .15 - (1 - inn) * al * .06 + bal, lerp(lerp(.40, .622, tk), .44, air) + (inn ? .06 : -.03) * al);
       T.x -= sx * .05 * pl * reach; T.y += pl * (.10 * bell(pt, .04, .08) - .05 * sweep); T.z += pl * (.17 * reach - .16 * sweep); if (idle) T.set(sx * .30, .05 + breath, .36); if (done) T.set(sx * (.44 + .03 * Math.sin(T0 * 5)), .84 + .07 * Math.sin(T0 * 5.4 + sx), .10);
       if (crash) { const k = .4 + .6 * Math.min(1, sim.tumbleV / 4); T.lerp(v(sx * (.42 + .16 * k * Math.sin(sim.crashT * 9 + sx)), .30 + .32 * k * Math.sin(sim.crashT * 7 + sx * 2), .18 + .28 * k * Math.cos(sim.crashT * 8 + sx)), c); }
       const H = this.hand[n]; T.set(H[0].to(T.x, dt, sim.lat * 1.6 * (sim.air ? 0 : 1)), H[1].to(T.y, dt, -jolt * 20), H[2].to(T.z, dt, -sim.fwd * 1.2)); T.applyQuaternion(mid).add(P); if (sx < 0 && grab > .02) T.lerp(v(-.13, .20, -.10).applyQuaternion(ft.dq).add(ft.dp), grab); if (ball > .02 && !grab) T.lerp(v(sx * .20, .02, .42).applyQuaternion(mid).add(P), ball * .8);
@@ -121,14 +122,14 @@ root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.r
       pd.add(v(H[0].v * -.05, 0, H[2].v * -.09)); if (idle) pd.set(sx * .10, -.985, -.06); if (done) pd.set(sx * .30, .80, -.5 + .1 * Math.sin(T0 * 5)); if (crash) pd.lerp(v(sx, .4 * Math.sin(sim.crashT * 8), .5 * Math.cos(sim.crashT * 6)), c);
       pd.applyQuaternion(mid).normalize();
       const k = clamp((tk - .3) / .55, 0, 1) ** 2 * (3 - 2 * clamp((tk - .3) / .55, 0, 1)), ch = this.b.chest;   // tucked hands ride on the chest, whatever the hips do
-      const wide = 4 * k * (1 - k); if (k) { T.lerp(v(sx * TUCK.hand[0], TUCK.hand[1], TUCK.hand[2]).applyQuaternion(ch.dq).add(ch.dp), k).addScaledVector(out, .10 * wide); hint.lerp(v(sx * TUCK.elbow[0], TUCK.elbow[1], TUCK.elbow[2]).applyQuaternion(ch.dq), k); }
+      const wide = 4 * k * (1 - k); if (k) { T.lerp(v(sx * TUCK.hand[0], TUCK.hand[1], TUCK.hand[2]).applyQuaternion(ch.dq).add(ch.dp), k).addScaledVector(out, .20 * wide); hint.lerp(v(sx * TUCK.elbow[0], TUCK.elbow[1], TUCK.elbow[2]).applyQuaternion(ch.dq), k); }
       if (this.fp && !crash && !done) T.set(sx * (.28 - .11 * tuck), -.29 + .06 * tuck, .43).add(this.b.head.dp);   // seen through the goggles, hands are held out where the racer can see them
       // Ease the wrist, then let the solids have the last word; what the wrist cannot give, the arm does.
       const was = this.aimed[n], ease = 1 - Math.exp(-26 * dt), off = this.shift[n].multiplyScalar(Math.exp(-6 * dt)); if (was) pd.lerp(was.clone().applyQuaternion(mid), 1 - ease).normalize(); let w, fd;
       let thread = null; for (let i = 0; i < 7; i++) {
         const to = T.clone().add(off.clone().applyQuaternion(mid)); this.shoulder(n, sx, to);
         w = this.limb('uparm_' + n, 'foarm_' + n, wr, to, hint, this.elbow[n]); fd = w.clone().sub(b0.dp).normalize(); const fist = w.clone().addScaledVector(fd, .075);
-        if (k && !i) { const c = ch; thread = v(sx * (TUCK.pit[0] + .10 * wide), TUCK.pit[1], TUCK.pit[2]).applyQuaternion(c.dq).add(c.dp).sub(fist).normalize(); pd.lerp(thread, k).normalize(); }
+        if (k && !i) { const c = ch; thread = v(sx * (TUCK.pit[0] + .20 * wide), TUCK.pit[1], TUCK.pit[2]).applyQuaternion(c.dq).add(c.dp).sub(fist).normalize(); pd.lerp(thread, k).normalize(); }
         const own = [this.b['uparm_' + n].dp.clone().lerp(b0.dp, .40), b0.dp.clone(), .046, true], all = [...solids, own], lim = lerp(-.80, -.94, Math.min(1, tk * 2.5)), go = this.clear(all, fist, pd, out, fd, lim); if (i === 3 || i === 6) this.free(all, fist, pd, fd, lim); if (go.length() < .002) break; off.add(go.applyQuaternion(midI).clampLength(0, .10));
       }
       if (was) { const from = was.clone().applyQuaternion(mid), g = from.angleTo(pd), top = 14 * dt; if (g > top && dt) pd.copy(from.applyAxisAngle(v().crossVectors(from, pd).normalize(), top)); }   // no wrist snaps
