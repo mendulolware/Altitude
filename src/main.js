@@ -88,7 +88,7 @@ function snow(pow, a, sim = me.sim) { const c = Math.cos(sim.yaw), s = Math.sin(
 function spray(dt, sim = me.sim) {
   if (sim.air || sim.state === 'ready' || sim.speed < 2) return; const v = sim.speed, k = Math.min(1, Math.abs(sim.lat) / 22) * .9 + Math.min(1, Math.abs(sim.skid) * 2.2) + sim.brake * 1.2 + sim.off * .8, n = Math.min(26, (k * v * 1.5 + v * .05) * dt * 26), sd = Math.sign(sim.edge) || 1, c = Math.cos(sim.yaw), s = Math.sin(sim.yaw);
   for (let i = 0; i < n || Math.random() < n - i; i++) { if (i > 30) break; const l = -.75 + Math.random() * 1.2, o = sd * (.12 + Math.random() * .16), out = (sim.brake > .5 ? .2 : 1) * sd * (.6 + Math.random() * 2.6) * k * (.5 + v * .06), f = .42 + Math.random() * .3;
-    S.puff(sim.x + c * o + s * l, sim.y + .04, sim.z - s * o + c * l, sim.vx * f + c * out + R(), .4 + Math.random() * (1.1 + v * .085) * k, sim.vz * f - s * out + R(), .05 + Math.random() * .20, .16 + .34 * Math.random(), .30 + Math.random() * .75); }
+    S.puff(sim.x + c * o + s * l, sim.y + .04, sim.z - s * o + c * l, sim.vx * f + c * out + R(), .4 + Math.random() * (1.1 + v * .085) * k, sim.vz * f - s * out + R(), .05 + Math.random() * .27, .30 + .45 * Math.random(), .30 + Math.random() * .75); }
 }
 function trackSkis({ sim, track: prevTrack } = me) {
   const c = Math.cos(sim.yaw), s = Math.sin(sim.yaw); for (const i of [0, 1]) { const o = i ? -.155 : .155; if (sim.air || sim.state === 'ready') { prevTrack[i] = null; continue; }

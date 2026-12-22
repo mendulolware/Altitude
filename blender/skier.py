@@ -328,7 +328,7 @@ RAD=dict(pelvis=.13,spine=.13,chest=.12,uparm=.08,foarm=.06,thigh=.095,shin=.080
 for h,l,f,rule,slot in PARTS:
     P=verts(l)
     if rule=='skin':
-        legs=l.name.startswith('pants');names=(['pelvis']+[a+'_'+b for a in('thigh','shin') for b in'LR']) if legs else (['pelvis','spine','chest']+[a+'_'+b for a in('uparm','foarm') for b in'LR'])
+        legs=l.name.startswith('pants');names=(['pelvis']+[a+'_'+b for a in('thigh','shin') for b in'LR']) if legs else (['pelvis','spine','chest']+([] if l.name.startswith('bib') else [a+'_'+b for a in('uparm','foarm') for b in'LR']))
         DD=[]
         for n in names:
             a,b=segs[n];d=cone(P,a,b,0,0)-RAD[n.split('_')[0]]

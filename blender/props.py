@@ -49,9 +49,9 @@ for n,c in(('gate_red',(.72,.018,.012)),('gate_blue',(.008,.10,.62))):
     for x in(-.42,.42):
         P+=[cy((x,0,-.35),(x,0,.16),.021,DARK),cy((x,0,.12),(x,0,.20),.026,STEEL),cy((x,0,.18),(x,0,1.86),.0155,m),ell and cy((x,0,1.86),(x,0,1.875),.0155,m,.006)]
     P.append(grid(lambda u,v:((u-.5)*.84,.055*np.sin(np.pi*u)*(.5+.5*np.sin(3*v+1))+.012*np.sin(u*14+v*5),.98+v*.72+.012*np.sin(u*np.pi)*(1 if v<.5 else -1)),20,14,m))
-    b=grid(lambda u,v:((u-.5)*.84,.004+.055*np.sin(np.pi*u)*(.5+.5*np.sin(3*(.42+v*.16)+1))+.012*np.sin(u*14+(.42+v*.16)*5),.98+(.42+v*.16)*.72),20,3,WHITE);P.append(b)
-    b=grid(lambda u,v:((u-.5)*.84,-.004+.055*np.sin(np.pi*u)*(.5+.5*np.sin(3*(.42+v*.16)+1))+.012*np.sin(u*14+(.42+v*.16)*5),.98+(.42+v*.16)*.72),20,3,WHITE);P.append(b)
-    OUT.append(join(n,P,512))
+    b=grid(lambda u,v:((u-.5)*.84,.010+.055*np.sin(np.pi*u)*(.5+.5*np.sin(3*(.42+v*.16)+1))+.012*np.sin(u*14+(.42+v*.16)*5),.98+(.42+v*.16)*.72),20,3,WHITE);P.append(b)
+    b=grid(lambda u,v:((u-.5)*.84,-.010+.055*np.sin(np.pi*u)*(.5+.5*np.sin(3*(.42+v*.16)+1))+.012*np.sin(u*14+(.42+v*.16)*5),.98+(.42+v*.16)*.72),20,3,WHITE);P.append(b)
+    OUT.append(join(n,P,1024))
 # inflatable finish arch, 16 m span; front faces up the hill (+Y)
 def arch(P):
     q=np.stack([np.abs(P[:,0]),P[:,2]],-1);b=np.stack([np.clip(q[:,0],0,6.2),np.full(len(q),6.3)],-1);d1=ln(q-b);c=np.stack([np.clip(6.2+(6.3-q[:,1])*.29,6.2,8.),np.clip(q[:,1],-.2,6.3)],-1);d2=ln(q-c);d=smin(d1,d2,.9)
