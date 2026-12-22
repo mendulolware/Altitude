@@ -27,7 +27,7 @@ def text(t,loc,size,m,rot=(np.pi/2,0,0),ex=.01):
     bpy.ops.object.text_add(location=loc,rotation=rot);o=bpy.context.object;o.data.body=t;o.data.size=size;o.data.align_x='CENTER';o.data.align_y='CENTER';o.data.extrude=ex
     f=r'C:\Windows\Fonts\bahnschrift.ttf'
     if os.path.exists(f):o.data.font=bpy.data.fonts.load(f,check_existing=True)
-    select([o]);bpy.ops.object.convert(target='MESH');o=bpy.context.object;decimate(o,.5);return fin(o,m)
+    select([o]);bpy.ops.object.convert(target='MESH');o=bpy.context.object;return fin(o,m)
 def grid(f,nu,nv,m):
     v=[f(i/nu,j/nv) for j in range(nv+1) for i in range(nu+1)];F=[(j*(nu+1)+i,j*(nu+1)+i+1,(j+1)*(nu+1)+i+1,(j+1)*(nu+1)+i) for j in range(nv) for i in range(nu)]
     me=bpy.data.meshes.new('g');me.from_pydata([tuple(map(float,q)) for q in v],[],F);o=bpy.data.objects.new('g',me);s.collection.objects.link(o);return fin(o,m)
@@ -56,10 +56,17 @@ for n,c in(('gate_red',(.72,.018,.012)),('gate_blue',(.008,.10,.62))):
 def arch(P):
     q=np.stack([np.abs(P[:,0]),P[:,2]],-1);b=np.stack([np.clip(q[:,0],0,6.2),np.full(len(q),6.3)],-1);d1=ln(q-b);c=np.stack([np.clip(6.2+(6.3-q[:,1])*.29,6.2,8.),np.clip(q[:,1],-.2,6.3)],-1);d2=ln(q-c);d=smin(d1,d2,.9)
     return np.sqrt(d*d+P[:,1]**2)-.78+.035*np.exp(-((((P[:,0]+50)%1.55)-.775)/.05)**2)*(q[:,1]>5.4)+.035*np.exp(-((((P[:,2]+50)%1.4)-.7)/.05)**2)*(q[:,1]<5.4)
+def logo(loc,h,m,rot):   # the studio mark, cut from docs/brand/mark.svg
+    import re
+    d=open(os.path.join(ROOT,'docs','brand','mark.svg')).read();W_,H_=map(float,re.search(r'viewBox="0 0 (\S+) ([^"]+)"',d).groups());c=bpy.data.curves.new('mark','CURVE');c.dimensions='2D';c.fill_mode='BOTH';c.extrude=.02
+    for q in re.findall(r'M([^MZ]+)Z',re.search(r' d="([^"]+)"',d)[1]):
+        p=[tuple(map(float,k.split())) for k in q.split('L')];sp=c.splines.new('POLY');sp.points.add(len(p)-1);sp.use_cyclic_u=True
+        for a,(x,y) in zip(sp.points,p):a.co=((x-W_/2)*h/H_,(H_/2-y)*h/H_,0,1)
+    o=bpy.data.objects.new('mark',c);s.collection.objects.link(o);o.location=loc;o.rotation_euler=rot;select([o]);bpy.ops.object.convert(target='MESH');return fin(bpy.context.object,m)
 P=[lumps(arch,(-9.2,-1,-.8),(9.2,1,7.4),.085,YEL,.35)]
-for y,r in((.80,(np.pi/2,0,np.pi)),(-.80,(np.pi/2,0,0))):P+=[bx((0,y*.93,6.3),(4.3,.05,.52),DARK,bev=.03),text('FINISH',(0,y*1.0,6.28),1.02,WHITE,r,.02)]
+for y,r in((.80,(np.pi/2,0,np.pi)),(-.80,(np.pi/2,0,0))):P+=[bx((0,y*.93,6.3),(4.3,.05,.52),DARK,bev=.03),text('FINISH',(0,y*1.0,6.50),.70,WHITE,r,.02),text('COLD SMOKE GAMES',(0,y*1.0,6.01),.46,YEL,r,.02),logo((-3.35,y*1.0,6.27),.80,YEL,r),logo((3.35,y*1.0,6.27),.80,YEL,r)]
 for x in(-8,8):P.append(bx((x,0,-.05),(1.2,1.2,.16),DARK,bev=.05))
-OUT.append(join('arch',P,1024))
+OUT.append(join('arch',P,2048))
 # lift tower, 11 m, cable runs along Y at x=+-2.6
 P=[cy((0,0,-1.5),(0,0,10.6),.42,STEEL,.29,28),cy((0,0,-1),(0,0,.45),.85,STONE,.8),bx((0,0,10.7),(3.0,.20,.22),STEEL,bev=.03),bx((0,.0,11.55),(2.7,.05,.05),YEL)]
 for x in(-2.6,2.6):

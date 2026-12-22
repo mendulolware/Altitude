@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <title>Fall Line</title>
-<meta name="claude:search" content="Fall Line is a 3D downhill ski racing simulator played in the browser. You steer, tuck, brake and jump down a 2.6 km alpine giant slalom course with gates, trees and kickers, racing your own best time. The menu is a yellow lift ticket hanging over a sunlit snowy mountain.">
+<link rel="icon" href="data:image/svg+xml,%ICON%">
+<meta name="author" content="Cold Smoke Games">
+<meta name="claude:search" content="Fall Line, by Cold Smoke Games, is a 3D downhill ski racing simulator played in the browser. You steer, tuck, brake and jump down a 2.6 km alpine giant slalom course with gates, trees and kickers, racing your own best time. The menu is a yellow lift ticket hanging over a sunlit snowy mountain.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:light;--y:#ffc60a;--ink:#14130f;--paper:#fffdf4;--red:#c8140f;--blue:#0f4fae;--pal:#f0783c;font-family:Bahnschrift,"DIN Alternate","Roboto Condensed","Arial Narrow",sans-serif;font-stretch:75%}
@@ -23,6 +25,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 #stub::before{content:"";position:absolute;inset:0 1em auto;border-top:2px dashed rgb(20 19 15/.55)}
 h1{font-size:6.05em;line-height:.8;font-weight:700;letter-spacing:-.025em;margin-left:-.03em}
 .top{display:flex;justify-content:space-between;border-bottom:2px solid;padding-bottom:.35em;margin-bottom:.9em;font-weight:600}
+.by{display:flex;align-items:center;gap:.4em}.by svg{height:1.25em;margin:-.15em 0}.studio svg{display:block;height:clamp(110px,19vh,200px)}
 .mid{display:grid;grid-template-columns:9.3em 1fr;gap:1.1em;margin-top:1.1em}
 .map{background:var(--ink);border-radius:.45em;display:block;width:100%;height:14.4em}
 #contours{fill:none;stroke:#fff;stroke-opacity:.2;stroke-width:.8}#run{fill:none;stroke:#fff;stroke-width:5}#run2{fill:none;stroke:var(--y);stroke-width:2.4}#tg{fill:var(--ink)}
@@ -78,7 +81,7 @@ body:not([data-mode=load],[data-mode=error]) #load{opacity:0;visibility:hidden}
 <main id="ticket">
   <svg id="wire" viewBox="0 0 50 343" aria-hidden="true"><path d="M25 0V262C25 300 8 306 10 324C12 344 38 344 40 324C42 306 25 300 25 262" fill="none" stroke="#5c6470" stroke-width="3.4"/><path d="M24 0V262" stroke="#e9eef5" stroke-width="1"/></svg>
   <div id="card">
-    <div class="top"><span>Day pass</span><span id="date"></span></div>
+    <div class="top"><span class="by">%MARK%Cold Smoke Games</span><span id="date"></span></div>
     <h1>Fall<br>Line</h1>
     <div class="mid"><svg class="map" viewBox="0 0 152 240" preserveAspectRatio="xMidYMid slice" aria-label="Map of the run"><g id="contours"></g><path id="run"/><path id="run2"/><g id="tg"></g></svg>
       <dl><div><dt>Length</dt><dd>2.6 km</dd></div><div><dt>Vertical drop</dt><dd id="drop"></dd></div><div><dt>Gates</dt><dd id="gates"></dd></div><div><dt>Your best</dt><dd id="best"></dd></div></dl></div>
@@ -92,7 +95,7 @@ body:not([data-mode=load],[data-mode=error]) #load{opacity:0;visibility:hidden}
   </div>
   <div id="stamp" role="status" hidden><span id="stampT"></span><span id="stampN"></span><p id="res"></p><p id="duel" hidden></p></div>
 </main>
-<div id="load"><h2>Fall Line</h2><i></i><p id="loadT">Opening the lift</p></div>
+<div id="load"><div class="studio" role="img" aria-label="Cold Smoke Games">%LOGO%</div><h2>Fall Line</h2><i></i><p id="loadT">Opening the lift</p></div>
 <script type="module">/*BUNDLE*/</script>
 </body>
 </html>

@@ -1,6 +1,8 @@
 # Fall Line
 
-An extreme sports game that runs in the browser. Drop 930 m down a 2.6 km alpine course, carve 38 gates, and throw flips, spins and grabs off nine jumps.
+<img src="docs/brand/logo.svg" alt="Cold Smoke Games" width="420">
+
+An extreme sports game by **Cold Smoke Games** that runs in the browser. Drop 930 m down a 2.6 km alpine course, carve 38 gates, and throw flips, spins and grabs off nine jumps.
 
 ![Carving through the course](docs/carve.jpg)
 

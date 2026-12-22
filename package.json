@@ -1,6 +1,7 @@
 {
   "name": "fall-line",
   "private": true,
+  "author": "Cold Smoke Games",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",

@@ -234,6 +234,14 @@ def part(name,f,lo,hi,vh,vl,col,bone,det=None,dec=None,slot='shell',up=True):
     if up:
         for o in(h,l):put_verts(o,verts(o)+D)
     PARTS.append([h,l,col,bone,slot]);print(name,len(h.data.polygons),len(l.data.polygons),flush=True)
+def covered(P):   # under the bib cloth itself and at least 2 cm inside its edge
+    from mathutils.kdtree import KDTree
+    b=sew('bib');v=verts(b);ec=np.zeros(len(b.data.edges),int);li=np.empty(len(b.data.loops),int);b.data.loops.foreach_get('edge_index',li);np.add.at(ec,li,1);rim=v[np.unique(edges(b)[ec==1])]
+    def near(Q):
+        k=KDTree(len(Q))
+        for i,q in enumerate(Q):k.insert(q,i)
+        k.balance();return np.array([k.find(p)[2] for p in P])
+    d,e=near(v),near(rim);bpy.data.objects.remove(b);c=(d<.030)&(e>.020);print('covered',c.sum(),'of',len(P),'rim',len(rim),flush=True);return c
 def garment(name,det,col,tris,solid=0,hide=None):
     from mathutils.kdtree import KDTree
     o=sew(name);R0=attr(o,'rest').copy()
@@ -245,12 +253,13 @@ def garment(name,det,col,tris,solid=0,hide=None):
     if solid:   # inner and outer sheets rest apart
         rest=rest
     if hide is not None:
-        k=hide(rest);bm=bmesh.new();bm.from_mesh(l.data);bm.verts.ensure_lookup_table();bmesh.ops.delete(bm,geom=[v for v in bm.verts if k[v.index]],context='VERTS');bm.to_mesh(l.data);bm.free();rest=rest[~k]
+        k=hide(rest)&covered(verts(l));bm=bmesh.new();bm.from_mesh(l.data);bm.verts.ensure_lookup_table();bmesh.ops.delete(bm,geom=[v for v in bm.verts if k[v.index]],context='VERTS');bm.to_mesh(l.data);bm.free();rest=rest[~k]
     set_attr(l,'rest',rest)
     if hide is not None:   # tuck the jacket's edge in beneath the bib
-        for q in(h,l):R=attr(q,'rest');z=R[:,2];b=((z>BZ0-.004)&(z<BZ1)&(np.abs(R[:,0])<np.interp(z,[BZ0,1.2+U,1.36+U,1.47+U],[.30,.30,.162,.128])-.004)&(torso(R)<.035));put_verts(q,verts(q)-normals(q)*(.016*b)[:,None])
+        for q in(h,l):R=attr(q,'rest');z=R[:,2];b=((z>BZ0-.004)&(z<BZ1)&(np.abs(R[:,0])<np.interp(z,[BZ0,1.2+U,1.36+U,1.47+U],[.30,.30,.162,.128])-.004)&(torso(R)<.035)&~sleeve_in(R,normals(q)));put_verts(q,verts(q)-normals(q)*(.016*b)[:,None])
     for q in(h,l):put_verts(q,verts(q)+D)
     PARTS.append([h,l,col,'skin','cloth']);print(name,len(h.data.polygons),len(l.data.polygons),flush=True)
+def sleeve_in(P,N):return (np.abs(P[:,0])>.13)&(N[:,0]*np.sign(P[:,0])<-.05)   # inner sleeve: beside the ribs, facing them
 def under_bib(P):
     z=P[:,2];lim=np.interp(z,[BZ0,1.2+U,1.36+U,1.47+U],[.30,.30,.162,.128])-.018;return (z>BZ0+.018)&(z<BZ1-.03)&(np.abs(P[:,0])<lim)&(torso(P)<.035)&(ln(P-V(0,0,1.56+U))>.16)
 garment('jacket',jacket_det,c_jacket,22000,hide=under_bib);garment('bib',bib_det,c_bib,12000,.0025);garment('pants',pants_det,c_pants,20000)
@@ -341,6 +350,16 @@ for h,l,f,rule,slot in PARTS:
             for i,n in enumerate(names):
                 if n!='pelvis':a,b=segs[n];W[i]=np.exp(-(cone(P,a,b,0,0)-RAD[n.split('_')[0]]-DD.min(0))/.030)*(sidew if n.endswith('L') else 1-sidew)
             W[0]*=sstep(.93+U,1.03+U,z)*3+.03
+        if l.name.startswith('jacket'):
+            R=attr(l,'rest');z=R[:,2];lim=np.interp(z,[BZ0,1.2+U,1.36+U,1.47+U],[.30,.30,.162,.128]);free=np.maximum(np.maximum(sstep(lim+.01,lim+.055,np.abs(R[:,0])),sstep(.035,.075,torso(R))),np.maximum(sstep(BZ0,BZ0-.05,z),sstep(BZ1,BZ1+.03,z)))
+            # the inside of a sleeve lies against the ribs but faces away from its own arm bone: that still belongs to the arm
+            best=np.full(len(P),9.);face=np.zeros(len(P));nl=normals(l)
+            for n in names:
+                if 'arm' not in n:continue
+                a,b=segs[n];q=a+limb_t(P,a,b).clip(0,1)[:,None]*(b-a);v=P-q;d=ln(v)+np.where((P[:,0]<0)==n.endswith('L'),9,0);k=d<best;best=np.where(k,d,best);face=np.where(k,(v*nl).sum(1)/np.maximum(ln(v),1e-6),face)
+            zs=segs['uparm_L'][0][2];free=np.maximum(free,sstep(.1,.45,face)*sstep(zs-.02,zs-.09,P[:,2])*sstep(.14,.10,best))
+            W[[i for i,n in enumerate(names) if 'arm' in n]]*=free
+            W[2]+=1e-6
         W/=W.sum(0);e=edges(l);nn=np.maximum(np.bincount(e.ravel(),minlength=len(P)),1)
         for _ in range(6):W=.5*W+.5*np.array([(np.bincount(e[:,0],w[e[:,1]],len(P))+np.bincount(e[:,1],w[e[:,0]],len(P)))/nn for w in W])
         W[W<.02]=0;W/=W.sum(0)
