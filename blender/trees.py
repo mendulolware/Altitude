@@ -88,15 +88,20 @@ mt=bpy.data.materials.new('bark');mt.use_nodes=True;bb=next(n for n in mt.node_t
 
 ms=bpy.data.materials.new('cushion');ms.use_nodes=True;bs=next(n for n in ms.node_tree.nodes if n.type=='BSDF_PRINCIPLED');bs.inputs['Base Color'].default_value=(.86,.89,.94,1);bs.inputs['Roughness'].default_value=.9
 CUSH={}
-def cushion(C,name,r,l,wd,at,cov):
-    """Low domes on the bough: at(t,s) gives the bough's surface, t along it and s across in -1..1."""
-    t0=r.uniform(.10,.22);t1=r.uniform(.72,.93);n=6;m=5;b=len(C[0]);h=r.uniform(.055,.095)*min(1.25,l/1.3);w=r.uniform(.42,.62)*cov;of=r.uniform(-.12,.12)
+def loaf(C,r,l,wd,at,a,b,w,h):
+    """One rounded lump from a to b (each t,s on the bough), w wide and h high in metres; its rim sinks into the needles."""
+    n=5;m=4;q0=len(C[0]);a=np.array(a,float);b=np.array(b,float);d=(b-a)*V(l,wd*.5);d/=np.linalg.norm(d);x_=V(-d[1]/l,d[0]/(wd*.5));k=r.uniform(0,9)
     for i in range(n+1):
-        u=i/n;t=t0+(t1-t0)*u;e=np.sin(np.pi*min(1,max(0,u*.94+.03)))**.45;wv=1+.35*np.sin(u*9+r.uniform(0,.8)+of*30)*.6
+        u=i/n;c=a+(b-a)*u;e=max(0,1-(2*u-1)**2)**.5;e=.10+.90*e*(1-.25*u);wv=1+.22*np.sin(u*8+k)
         for j in range(m+1):
-            s_=-1+2*j/m;d=np.sqrt(max(0,1-s_*s_));p=at(t,(s_*w*e*wv+of*(1-u)));C[0].append((p[0],p[1],p[2]+h*e*d*(1+.3*np.sin(7*u+3*s_+of*40))-.018));C[2].append((0,0))
+            g=np.pi*j/m;q=c+x_*(-np.cos(g)*w*.5*e*wv);p=at(float(np.clip(q[0],0,1)),float(np.clip(q[1],-1,1)));C[0].append((p[0],p[1],p[2]+(np.sin(g)**.8*1.25-.30)*h*(.25+.75*e)*(1+.18*np.sin(9*u+2*j+k))-(.02 if i in(0,n) else 0)));C[2].append((0,0))
     for i in range(n):
-        for j in range(m):q=b+i*(m+1)+j;C[1].append((q,q+m+1,q+m+2,q+1))
+        for j in range(m):q=q0+i*(m+1)+j;C[1].append((q,q+m+1,q+m+2,q+1))
+def cushion(C,name,r,l,wd,at,cov):
+    """Snow lying on a bough: a loaf along the spine and fingers out over the side twigs."""
+    k=min(1.2,l/1.4)*cov;loaf(C,r,l,wd,at,(r.uniform(.12,.25),r.uniform(-.06,.06)),(r.uniform(.82,.97),r.uniform(-.10,.10)),r.uniform(.20,.29)*k,r.uniform(.075,.11)*k)
+    for i in range(r.integers(2,5) if l>.8 else 1):
+        sd=1 if (i+int(k*50))%2 else -1;t0=r.uniform(.22,.62);t1=t0+r.uniform(.16,.26);loaf(C,r,l,wd,at,(t0,sd*.10),(t1,sd*r.uniform(.45,.80)*(1-.45*t0)),r.uniform(.13,.20)*k,r.uniform(.05,.08)*k)
 def tree(name,H,R,seed,droop,dens=1.):
     C=([],[],[])
     r=np.random.default_rng(seed);v=[];f=[];uv=[];nr=[];mi=[]

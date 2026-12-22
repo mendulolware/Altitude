@@ -92,7 +92,7 @@ function spray(dt, sim = me.sim) {
 }
 function trackSkis({ sim, track: prevTrack } = me) {
   const c = Math.cos(sim.yaw), s = Math.sin(sim.yaw); for (const i of [0, 1]) { const o = i ? -.155 : .155; if (sim.air || sim.state === 'ready') { prevTrack[i] = null; continue; }
-    const w = .036 + Math.abs(Math.sin(sim.skid)) * .42 + sim.brake * .5 + Math.abs(sim.edge) * .02 + (sim.state === 'crash' ? .08 : 0), d = Math.atan2(sim.vx, sim.vz), e = { x: sim.x + c * o - s * .3, z: sim.z - s * o - c * .3, rx: Math.cos(d), rz: -Math.sin(d), w: Math.min(.6, w) }, p = prevTrack[i];
+    const w = .036 + Math.abs(Math.sin(sim.skid)) * .42 + sim.brake * .5 + Math.abs(sim.edge) * .02 + (sim.state === 'crash' ? .08 : 0), d = Math.atan2(sim.vx, sim.vz), e = { x: sim.x + c * o - s * .3, z: sim.z - s * o - c * .3, rx: Math.cos(d), rz: -Math.sin(d), w: Math.min(.6, w), up: .008 + .010 * i }, p = prevTrack[i];
     if (!p) prevTrack[i] = e; else if (Math.hypot(e.x - p.x, e.z - p.z) > .3) { S.track(p, e); prevTrack[i] = e; } }
 }
 function pose(dt, w = me) {

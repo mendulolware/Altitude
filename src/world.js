@@ -62,6 +62,11 @@ export const trees = [], rocks = []; {
     if (e < 4.5 + 3 * r() || Math.abs(x - LIFT_X) < 8 || f < -.28 + .3 * r() || (z > FINISH - 40 && e < 26) || (z < 12 && z > -60 && Math.abs(d) < 40) || Math.hypot(x - centre(FINISH + 75) - 44, z - FINISH - 75) < 24) continue;
     const type = r() < .14 ? 2 : r() < .55 ? 0 : 1; trees.push({ x, z, type, s: (type === 2 ? .6 : .72) + r() * .62, a: r() * 6.283, y: height(x, z) });
   }
+  const o = rng(88); for (let i = 0; i < 7000; i++) {   // past the forest proper the trees thin out to a ragged edge instead of stopping in a line
+    const z = -190 + o() * (FINISH + 640), sd = o() < .5 ? -1 : 1, a = 318 + o() * 190, x = centre(z) + sd * a, f = noise(x / 70 + 3, z / 70) + .5 * noise(x / 24, z / 24 + 7);
+    if (Math.abs(x - LIFT_X) < 8 || f < -.28 + .3 * o() + 1.1 * sstep(330, 500, a + 90 * noise(x / 90, z / 90 + 40))) continue;
+    const type = o() < .14 + .3 * sstep(340, 480, a) ? 2 : o() < .55 ? 0 : 1; trees.push({ x, z, type, s: (type === 2 ? .6 : .72) + o() * .55, a: o() * 6.283, y: height(x, z) });
+  }
   for (let i = 0; i < 900 && rocks.length < 190; i++) {
     const z = 20 + r() * (FINISH - 80), sd = r() < .5 ? -1 : 1, e = 5 + r() * r() * 90, x = centre(z) + sd * (halfWidth(z) + e); if (Math.abs(x - LIFT_X) < 6) continue;
     rocks.push({ x, z, type: r() * 3 | 0, s: .55 + r() * 1.25, a: r() * 6.283, y: height(x, z) });
