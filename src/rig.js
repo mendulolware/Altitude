@@ -88,7 +88,7 @@ root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.r
     // --- skis and boots: wider and staggered as the lean grows, tips following the flight path in the air
     const st = lerp(.140 + .085 * Math.sin(al) + .03 * brake, .17, air), split = side * .15 * Math.sin(al) * (1 - brake), pit = s.pitch.to(sim.air ? clamp(-Math.atan2(sim.vy, Math.hypot(sim.vx, sim.vz)) * .55 - .10, -.35, .45) : 0, dt);
     for (const [n, sx] of [['L', 1], ['R', -1]]) {
-      const inn = sx * side < 0, a = ski * (inn ? .95 : 1.02), pos = v(sx * st, .036 * Math.abs(Math.sin(a)) - .016 * (1 - air) + air * (.04 + sx * .025) + n1 * sx * .5 + (inn ? .012 * al : 0), sx * split * -1 + air * sx * .05), dq = rz(a).multiply(rx(pit + n2 * .5 + air * sx * .05)).multiply(ry(sx * (-.010 - .035 * air) + side * (inn ? -.035 : 0) * al));
+      const inn = sx * side < 0, a = ski * (inn ? .95 : 1.02), pos = v(sx * st, .036 * Math.abs(Math.sin(a)) - .003 * (1 - air) + air * (.04 + sx * .025) + n1 * sx * .5 + (inn ? .012 * al : 0), sx * split * -1 + air * sx * .05), dq = rz(a).multiply(rx(pit + n2 * .5 + air * sx * .05)).multiply(ry(sx * (-.010 - .035 * air) + side * (inn ? -.035 : 0) * al));
       if (crash) { const f = sim.crashT * 6 + sx * 1.3, k = Math.min(1, sim.tumbleV / 4); pos.add(v(sx * .10 * c, c * (.02 + .20 * k * Math.sin(f)), c * (sx * .16 + .18 * k * Math.cos(f)))); dq.multiply(ry(sx * -.5 * c)).multiply(rx(c * (.35 + .3 * k * Math.sin(f)))); }
       const f = this.b['foot_' + n]; f.dq.copy(dq); f.dp.copy(pos); const b = this.b['ski_' + n]; if (b) { b.dq.copy(dq); b.dp.copy(pos); }
     }
