@@ -92,7 +92,7 @@ function spray(dt, sim = me.sim) {
 }
 function trackSkis({ sim, track: prevTrack } = me) {
   const c = Math.cos(sim.yaw), s = Math.sin(sim.yaw); for (const i of [0, 1]) { const o = i ? -.155 : .155; if (sim.air || sim.state === 'ready') { prevTrack[i] = null; continue; }
-    const w = .036 + Math.abs(Math.sin(sim.skid)) * .42 + sim.brake * .5 + Math.abs(sim.edge) * .02 + (sim.state === 'crash' ? .3 : 0), d = Math.atan2(sim.vx, sim.vz), e = { x: sim.x + c * o - s * .3, z: sim.z - s * o - c * .3, rx: Math.cos(d), rz: -Math.sin(d), w: Math.min(.6, w) }, p = prevTrack[i];
+    const w = .036 + Math.abs(Math.sin(sim.skid)) * .42 + sim.brake * .5 + Math.abs(sim.edge) * .02 + (sim.state === 'crash' ? .08 : 0), d = Math.atan2(sim.vx, sim.vz), e = { x: sim.x + c * o - s * .3, z: sim.z - s * o - c * .3, rx: Math.cos(d), rz: -Math.sin(d), w: Math.min(.6, w) }, p = prevTrack[i];
     if (!p) prevTrack[i] = e; else if (Math.hypot(e.x - p.x, e.z - p.z) > .3) { S.track(p, e); prevTrack[i] = e; } }
 }
 function pose(dt, w = me) {
@@ -103,16 +103,17 @@ function pose(dt, w = me) {
   }
   rootQ.slerp(q, w.snap ? 1 : 1 - Math.exp(-(sim.air ? 7 : 20) * dt)); g.quaternion.copy(rootQ);
   if (sim.flip) { const c = new T.Vector3(0, .78, 0).applyQuaternion(rootQ); g.position.add(c); g.quaternion.multiply(ax(new T.Vector3(1, 0, 0), -sim.flip)); g.position.sub(new T.Vector3(0, .78, 0).applyQuaternion(g.quaternion)); }   // flips turn about the hips
-  rig.update(dt, sim); w.wind.value = calm.matches ? 0 : clamp((sim.speed - 4) / 24, 0, 1.2); g.updateMatrixWorld(true); w.snap = false;
+  rig.fp = w === me && view === 1 && mode === 'play'; rig.update(dt, sim); w.wind.value = calm.matches ? 0 : clamp((sim.speed - 4) / 24, 0, 1.2); g.updateMatrixWorld(true); w.snap = false;
 }
 function camera(dt) {
   const T = S.THREE, c = S.cam, v = sim.speed, d = v > 1 ? Math.atan2(sim.vx, sim.vz) : sim.yaw; let want, look, f, r = 0; shake *= Math.exp(-5 * dt);
   if (manual && manual.cam) { const m = manual.cam; c.position.set(sim.x + m[0], sim.y + m[1], sim.z + m[2]); c.up.set(0, 1, 0); c.lookAt(sim.x + (m[3] || 0), sim.y + (m[4] ?? 1), sim.z + (m[5] || 0)); c.fov = m[6] || 45; c.updateProjectionMatrix(); return; }
   if (mode === 'menu' || mode === 'load') { const a = calm.matches ? .4 : .4 + .10 * Math.sin(clock * .12), wide = innerWidth > 800; want = new T.Vector3(sim.x - Math.sin(a) * 3.1 - .3, sim.y + 1.12, sim.z - Math.cos(a) * 3.5); look = new T.Vector3(sim.x + (wide ? 1.5 : 0), sim.y + 1.02, sim.z + 1.2); f = 48; c.position.copy(want); camP.copy(want); camL.copy(look); }
   else if (mode === 'end' || sim.state === 'done') { const a = clock * .12 + 2.2; want = new T.Vector3(sim.x + Math.sin(a) * 4.6, sim.y + 1.5, sim.z + Math.cos(a) * 4.6); look = new T.Vector3(sim.x, sim.y + 1.05, sim.z); f = 48; }
-  else if (view === 1 && sim.state !== 'crash') { const h = rig.world('head'); want = h.add(new T.Vector3(Math.sin(sim.yaw) * .16, .14, Math.cos(sim.yaw) * .16)); const sl = (W.height(sim.x + Math.sin(d) * 12, sim.z + Math.cos(d) * 12) - sim.y) / 12; look = want.clone().add(new T.Vector3(Math.sin(sim.yaw * .5 + d * .5) * 10, sl * 9 - .6, Math.cos(sim.yaw * .5 + d * .5) * 10)); f = 78 + v * .35; r = -sim.edge * .42; c.position.copy(want); camP.copy(want); }
+  else if (view === 1 && sim.state !== 'crash') { const h = rig.world('head'); want = h.add(new T.Vector3(Math.sin(sim.yaw) * .15, .07, Math.cos(sim.yaw) * .15)); const sl = (W.height(sim.x + Math.sin(d) * 12, sim.z + Math.cos(d) * 12) - sim.y) / 12; look = want.clone().add(new T.Vector3(Math.sin(sim.yaw * .5 + d * .5) * 10, sl * 9 - 2.5, Math.cos(sim.yaw * .5 + d * .5) * 10)); f = 84 + v * .22; r = -sim.edge * .42; c.position.copy(want); camP.copy(want); }
   else { const back = 3.05 + v * .022, ax = sim.x - Math.sin(d) * back, az = sim.z - Math.cos(d) * back, sl = sim.air ? sim.vy / Math.max(8, v) * .6 - .1 : (W.height(sim.x + Math.sin(d) * 10, sim.z + Math.cos(d) * 10) - sim.y) / 10; want = new T.Vector3(ax, Math.max(sim.y + 1.55 - sl * back * .62, W.height(ax, az) + .9), az); look = new T.Vector3(sim.x + Math.sin(d) * 7, sim.y + .95 + sl * 7, sim.z + Math.cos(d) * 7); f = 57 + clamp((v - 8) * .75, 0, 16); r = -sim.edge * .085; }
   const k = camSnap ? 1 : 1 - Math.exp(-9 * dt); if (camSnap) { camP.copy(want); camL.copy(look); } else { camP.x += sim.vx * dt * (mode === 'play' && sim.state !== 'done' ? 1 : 0); camP.y += sim.vy * dt * (mode === 'play' && sim.state !== 'done' ? 1 : 0); camP.z += sim.vz * dt * (mode === 'play' && sim.state !== 'done' ? 1 : 0); camP.lerp(want, k); camL.x += (look.x - camL.x) * Math.min(1, k * 2.4); camL.y += (look.y - camL.y) * Math.min(1, k * 2.4); camL.z += (look.z - camL.z) * Math.min(1, k * 2.4); }
+  if (view === 1 && mode === 'play' && sim.state !== 'crash' && sim.state !== 'done') camP.copy(want);   // the goggles stay on the head
   camSnap = false; camRoll += ((calm.matches ? 0 : r) - camRoll) * (1 - Math.exp(-7 * dt)); fov += (f - fov) * (1 - Math.exp(-4 * dt)); c.position.copy(camP); c.position.y = Math.max(c.position.y, W.height(camP.x, camP.z) + .45); if (!calm.matches) { const j = shake * .10 + Math.max(0, v - 18) * .0007; c.position.x += R() * j; c.position.y += R() * j; }
   c.up.set(0, 1, 0); c.lookAt(camL); c.rotateZ(camRoll); if (Math.abs(c.fov - fov) > .02) { c.fov = fov; c.updateProjectionMatrix(); }
   S.grade.uniforms.uB.value = calm.matches || mode !== 'play' ? 0 : clamp((v - 14) * .0035, 0, .055);
