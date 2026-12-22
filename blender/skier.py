@@ -1,45 +1,59 @@
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-from cloth import *
+from body import *
 s=reset()
 RES=int(os.environ.get('RES','4096'));QUICK=RES<4096
 mir=lambda v,sx:np.asarray(v)*np.array([sx,1,1])
-def sew(name):
-    with bpy.data.libraries.load(os.path.join(ROOT,'blender','garment_%s.blend'%name)) as (f,q):q.objects=[name]
-    o=q.objects[0];s.collection.objects.link(o);o.modifiers.clear();o.data.materials.clear();return o
-def folds(P,a,b,freq,seed,amp,joints,wrap=1.3):
-    a=np.asarray(a,float);b=np.asarray(b,float);L=np.linalg.norm(b-a);d=(b-a)/L;t=(P-a)@d;Q=P-a-t[:,None]*d
-    e1=np.cross(d,[0,1,.1]);e1/=np.linalg.norm(e1);e2=np.cross(d,e1);ang=np.arctan2(Q@e1,Q@e2);X=np.stack([t*freq+.5*np.sin(ang+seed),np.cos(ang)*wrap,np.sin(ang)*wrap],-1)
-    X=X+.55*np.stack([noise(P*9,seed+5),noise(P*9,seed+6),noise(P*9,seed+7)],-1);r=1-np.abs(noise(X,seed));r=r**3;r2=1-np.abs(noise(X*2.1+3,seed+1));r2=r2**3;env=.22
-    for jt,w in joints: env=env+np.exp(-((t-jt*L)/w)**2)
-    return 1.35*amp*np.clip(env,0,1.15)*(r+.4*r2-.55)
+def wrinkle(P,a,b,freq,seed,amp,at,wrap=1.2):
+    """Stretch folds around a limb a-b, gathered at the joints given as (place along the limb, reach in metres); left and right differ."""
+    a=np.asarray(a,float);b=np.asarray(b,float);L=np.linalg.norm(b-a);d=(b-a)/L;A=absx(P);t=(A-a)@d;Q=A-a-t[:,None]*d;e1=np.cross(d,[0,1,.1]);e1/=np.linalg.norm(e1);e2=np.cross(d,e1);g=np.arctan2(Q@e1,Q@e2);env=0
+    for j,w in at:env=env+np.exp(-((t-j*L)/w)**2)
+    k=env>.02;o=np.zeros(len(P))
+    if not k.any():return o
+    s=(P[k,0]<0)*31.7;X=np.stack([t[k]*freq+.7*np.sin(g[k]+seed+s),np.cos(g[k])*wrap+s,np.sin(g[k])*wrap],-1);X=X+.6*np.stack([noise(P[k]*11+s[:,None],seed+5+i) for i in range(3)],-1)
+    r_=(1-np.abs(noise(X,seed)))**3;r2=(1-np.abs(noise(X*2.2+3,seed+1)))**3;o[k]=amp*np.clip(env[k],0,1.1)*(r_+.35*r2-.5);return o
 def seam(x,w=.0035): return np.exp(-(x/w)**2)
 # ---- tailoring: seams, zips and panels as height on the simulated cloth, written in rest coordinates ----
-def limb_t(A,a,b):d=b-a;return ((A-a)@d)/(d@d)
 def sewn(x,along,seed,gate=1.):
     """A stitched seam at x=0: a sunk line, two raised allowances and the puckering that stitching pulls into cloth."""
     pk=noise(np.stack([along*85,np.sign(x)*2.,along*0],-1),seed)*np.exp(-(np.abs(x)/.013)**1.5)
     return gate*(-.0022*seam(x,.0016)+.0009*seam(np.abs(x)-.005,.003)+.0009*pk)
 def zipper(x,along,gate=1.):return gate*(.0022*sstep(.0062,.0048,np.abs(x))-.0010*sstep(.0024,.0012,np.abs(x))+.0008*sstep(.0024,.0014,np.abs(x))*np.sin(along*2100))
+def bend(P,a,b,out):   # limb coordinates: along it, and across it towards `out` and the third axis
+    A=absx(P);L=np.linalg.norm(b-a);d=(b-a)/L;o=np.asarray(out,float);o=o-d*(o@d);o/=np.linalg.norm(o);q=np.cross(d,o);v=A-a;return v@d/L,v@o,v@q
 def crease(P,sd):r=1-np.abs(noise(P*V(46,46,46)+1.5*noise(P*21,sd)[:,None],sd+1));return .0011*(r**4-.25)+.0006*noise(P*95,sd+2)
-FLAP=(.155,.062,.62)
-def pocket(P):    # cargo flap on the outer thigh
-    A=absx(P);t=limb_t(A,J['hip'],J['kn']);y=A[:,1]-(J['hip'][1]+t*(J['kn'][1]-J['hip'][1]));return np.maximum(np.maximum(np.abs(t-.50)-.15,np.abs(y-.010)-.056),.145-A[:,0])
-def jacket_det(P):
-    A=absx(P);sl=A[:,0]>.225;t=limb_t(A,J['sh'],J['el']);e=(A-J['wr'])@FA;fore=sl&(A[:,1]<.03);o=crease(P,900)
-    o+=sewn(A[:,0]-(.205+.02*np.sin(P[:,2]*4)),P[:,2],11,(P[:,2]>1.33+U))                          # armhole
-    o+=sewn(P[:,1]-.055,P[:,2],12,~sl&(P[:,2]<1.40+U));o+=sewn((t-.62)*.29,P[:,1],13,sl&(t>.4)&(t<.85))*.8;o+=sewn((t-.78)*.29,P[:,1],14,sl&(t>.4)&(t<.9))*.8
-    o+=zipper(P[:,0],P[:,2],P[:,1]<-.04);o+=.0016*sstep(-.052,-.049,e)*fore-.0015*seam(e+.050,.0014)*fore                       # cuff band
-    tab=np.maximum(np.abs(e+.030)-.013,np.abs(P[:,2]-J['wr'][2])-.030);o+=.0022*sstep(.001,-.001,tab)*fore*(A[:,0]>J['wr'][0])
-    h=P[:,2]-(.952+U);o+=(.0012*np.sin(np.arctan2(P[:,0],P[:,1])*70)*sstep(.004,-.002,h)-.0020*seam(h,.0015))*~sl;return o
-def bib_det(P):
-    f=crease(P,930)*.8;h=P[:,2]-(BZ0+.024);f+=(.0013*np.sin(np.arctan2(P[:,0],P[:,1])*84)*sstep(.002,-.002,h)-.0014*seam(h,.0012));return f
-def pants_det(P):
-    A=absx(P);t=limb_t(A,J['hip'],J['kn']);out=A[:,0]>.135;o=crease(P,960);y=A[:,1]-np.interp(P[:,2],[J['an'][2],J['kn'][2],J['hip'][2]],[J['an'][1],J['kn'][1],J['hip'][1]])
-    pk=pocket(P);o+=.0028*sstep(.002,-.001,pk)-.0014*seam(pk+.005,.0011);fl=(t<.44)&(pk<0);o+=.0016*fl
-    o+=sewn(y-.052,P[:,2],21,out&(P[:,2]<.95+U)&(pk>.004));o+=zipper(y-.030,P[:,2],out&(P[:,2]<J['kn'][2]-.09))
-    k=ln((A-(J['kn']+V(0,-.075,.005)))/V(1.05,1,1.55));o+=sewn(k-.078,np.arctan2(A[:,2]-J['kn'][2],A[:,0]-J['kn'][0])*.08,22)*1.2+.0016*sstep(.078,.074,k)
-    o+=sewn(P[:,0],P[:,2],23,(P[:,1]>0)|(P[:,2]>.93+U));c=hem_z(P);o+=(.0016*sstep(.046,.043,c)-.0016*seam(c-.045,.0014))
-    return o
+
+OUT=V(1,0,0)
+def suit_det(P,d):
+    A=absx(P);h,k,a=J['hip'],J['kn'],J['an'];s,e,w=J['sh'],J['el'],J['wr'];z=P[:,2]-U;o=np.zeros(len(P))
+    trunk=(A[:,0]<.20)&(z>.86);armz=(A[:,0]>.21)&(z>1.08);lg=(z<.96)&~armz
+    back=lambda c,w_:sstep(-.02,.05,(A-c)[:,1])*.75+.25
+    o+=wrinkle(P,h,k,30,401,.0042,[(1.0,.060)])*lg*back(k,0)+wrinkle(P,k,a,30,411,.0036,[(0,.050),(.95,.10)])*lg*back(k,0)*(z<.72)+wrinkle(P,h,k,24,421,.0040,[(.06,.055)])*(z<1.0)*~armz
+    o+=(wrinkle(P,s,e,30,431,.0036,[(1.,.050),(.05,.045)])*(A[:,1]>-.10)+wrinkle(P,e,w,32,441,.0034,[(0,.050),(.9,.05)])*(A[:,1]<.06))*armz
+    o+=wrinkle(P,(0,0,1.0+U),(0,0,1.40+U),20,451,.0042,[(.24,.055)],1.6)*trunk+wrinkle(P,(0,0,1.36+U),(0,0,1.50+U),16,461,.0030,[(.1,.05)],2.)*(A[:,0]>.12)*(A[:,0]<.24)*(z>1.2)
+    # flat-locked seams: outside and inside of the leg, knee panel, raglan shoulder, sleeve, zip
+    t,u,v=bend(P,h,k,OUT);t2,u2,v2=bend(P,k,a,OUT);th=lg&(t<1);sh=lg&(t>=1);fl=lambda x,al,g:g*(.0009*sstep(.0042,.0030,np.abs(x))-.0011*seam(x,.0008)-.0007*seam(np.abs(x)-.0045,.0008)+.0003*np.sin(al*2600)*sstep(.0042,.0030,np.abs(x)))
+    o+=fl(v,P[:,2],th&(u>0))+fl(v2,P[:,2],sh&(u2>0))+fl(v,P[:,2],th&(u<0)&(t>.15))
+    o+=fl(raglan(A),A[:,1],(z>1.345)&(A[:,0]>.045)&(A[:,0]<.215));ta,ua,va=bend(P,s,e,OUT);tf,uf,vf=bend(P,e,w,OUT);o+=fl(va,ta*.27,armz&(ta<1)&(ua<0))
+    o+=fl((t-.80)*.445+.35*np.abs(u),u,th&(v*0+1>0)&(A[:,1]<(h+(k-h)*np.clip(t,0,1)[:,None])[:,1]))
+    o+=zipper(P[:,0],P[:,2],(P[:,1]<-.03)&(z>.98)&(z<1.5));return o
+def raglan(A):a=V(.052,1.500+U);b=V(.168,1.330+U);d=b-a;d/=np.linalg.norm(d);return (A[:,0]-a[0])*d[1]-(A[:,2]-a[1])*d[0]
+def trim(P):
+    """Where the bib ends: hem, neck, armholes. Positive is outside."""
+    A=absx(P);z=P[:,2]-U;y=P[:,1];hole=(1-np.hypot((y-.022)/.088,(z-1.405)/.108))*.090;arm_=smin(hole,A[:,0]-.112,.02);top=smin(A[:,0]-.128-.05*sstep(1.50,1.42,z),z-1.36,.03)
+    neck=.108-ln((P-V(0,.010,1.545+U))/V(1.0,.96,1.1));hem=1.050+.006*np.cos(np.arctan2(P[:,0],y)*2)-z;return smax(smax(smax(hem,neck,.004),arm_,.012),top,.02)
+def bib(P):
+    z=P[:,2]-U;q=smin(suit(P),smax(prof(P,TZ,TA+.004,TB+.006,TY,TP),np.maximum(1.0-z,z-1.44),.05),.03);return smax(smax(q-.0062-.004*sstep(1.16,1.05,P[:,2]-U),-q-.007,.001),trim(P),.0022)
+def bib_det(P,d):
+    A=absx(P);z=P[:,2]-U;e=trim(P);g=np.arctan2(P[:,0],P[:,1])
+    s=(P[:,0]<0)*13.;di=(1-np.abs(noise(np.stack([(z*1.0-A[:,0]*.75)*21+s,A[:,0]*7+s,P[:,1]*7],-1)+.5*noise(P*9,70)[:,None],71)))**3-.35                      # pulled from the shoulder down to the far hip
+    ho=(1-np.abs(noise(np.stack([z*34+.8*np.sin(g*2+1),np.cos(g)*1.6,np.sin(g)*1.6],-1)+.5*noise(P*12,72)[:,None],73)))**3-.35
+    o=.0038*di*sstep(1.44,1.34,z)*sstep(1.10,1.2,z)+.0044*ho*sstep(1.23,1.12,z);edge=e+.013;o+=.0009*sstep(-.0006,.0006,edge)-.0009*seam(edge,.0007)
+    return o*np.clip((suit(P)+.001)/.004,0,1)
+DEC=np.load(os.path.join(ROOT,'blender','decals.npz'));DEC={k:DEC[k].astype(np.float32)/255 for k in DEC.files}
+def decal(name,u,v,h,w=None):
+    """Ink of a printed graphic centred on u=v=0, h metres tall: u runs the way it reads, v up."""
+    a=DEC[name];H_,W_=a.shape;k=H_/h;x=u*k+W_/2-.5;y=H_/2-.5-v*k;i=np.floor(x).astype(int);j=np.floor(y).astype(int);fx,fy=x-i,y-j;g=lambda j,i:np.where((i>=0)&(j>=0)&(i<W_)&(j<H_),a[np.clip(j,0,H_-1),np.clip(i,0,W_-1)],0)
+    return (g(j,i)*(1-fx)+g(j,i+1)*fx)*(1-fy)+(g(j+1,i)*(1-fx)+g(j+1,i+1)*fx)*fy
 # ---- head ----
 H=V(0,-.012,1.672+U)
 def helmet(P):
@@ -48,12 +62,8 @@ def helmet(P):
     face=box(P,H+V(0,-.155,-.085),(.088,.12,.105),.04);d=smax(d,-face,.010)
     neck=ell(P,H+V(0,.0,-.15),(.085,.10,.10));d=smax(d,-neck,.01)
     brow=np.maximum(ell(P,H+V(0,.004,.0),(.126,.158,.130)),np.maximum(np.abs(P[:,2]-H[2]-.035-P[:,1]*-.05)-.012,P[:,1]+.06));d=smin(d,brow,.008)
-    ax=np.abs(P[:,0])
-    for x,y0,y1,z in((.032,-.07,.02,.1),(.032,.05,.12,.08),(.075,-.045,.03,.08),(.072,.055,.105,.055)):
-        A=absx(P);d=smax(d,-cone(A,H+V(x,y0,z+.03),H+V(x,y1,z+.028),.0085,.0085)+0*(ax),.006) if 0 else d
-        q=np.stack([ax-x-.0,P[:,1]-np.clip(P[:,1],y0+H[1],y1+H[1])],-1);slot=np.maximum(ln(q)-.0075,-(P[:,2]-H[2]-.04))
-        d=np.where(P[:,2]>H[2]+.03,smax(d,-np.maximum(slot,-(d+.016)),.004),d)
-    d=d+.0022*seam(np.abs(ell(P,H+V(0,.02,-.02),(.2,.135,.118)))/1,.0022)*(P[:,2]>H[2]-.03)
+    for x,z in((.022,.098),(.060,.090)):   # two small front vents a side
+        q=(absx(P)-(H+V(x,-.088,z)))@np.array([[1,0,0],[0,.78,-.62],[0,.62,.78]]).T;d=smax(d,-(np.maximum(np.hypot(q[:,0]/1.0,np.maximum(np.abs(q[:,1])-.012,0))-.0055,np.abs(q[:,2])-.02)),.003)
     return d
 def gog_c(P):return (P[:,0]/1.18)**2+((P[:,1]-H[1]+.02)/1.0)**2
 def goggle_lens(P):
@@ -69,9 +79,9 @@ def strap(P):
     b=smax(np.abs(h-.003)-.0028,np.maximum(np.abs(P[:,2]-zc)-.0195,-(P[:,1]+.055)),.002)
     clip=np.maximum(np.abs(h-.005)-.004,np.maximum(np.abs(P[:,2]-zc)-.023,np.abs(P[:,1]-H[1]-.145)-.0+(-.02)));return smin(b,clip,.002)
 def gaiter(P):
-    d=smin(cone(P,(0,.008,1.49+U),(0,0,1.60+U),.078,.074),ell(P,H+V(0,-.03,-.085),(.074,.098,.075)),.04)
-    return smin(d,ell(P,H+V(0,-.112,-.055),(.02,.022,.026)),.03)
-def gaiter_det(P,d):return folds(P,(0,0,1.48+U),(0,-.02,1.68+U),20,201,.007,[(.2,.06),(.5,.05)],1.4)
+    q=(P-HC)/HS+HC;d=smin(cone(P,(0,.020,1.495+U),(0,.004,1.60+U),.0665,.062),ell(q,H+V(0,-.03,-.085),(.074,.098,.075))*HS,.035)
+    return smin(d,ell(q,H+V(0,-.112,-.055),(.02,.022,.026))*HS,.03)
+def gaiter_det(P,d):return wrinkle(P,(0,0,1.48+U),(0,-.02,1.68+U),24,201,.006,[(.15,.05),(.45,.04)],1.4)
 # ---- gloves (right fist mirrored); pole runs vertically through the fist ----
 FING=[(.036,1.),(.0125,1.06),(-.0115,1.02),(-.0345,.88)]
 def glove(P):
@@ -88,7 +98,7 @@ def glove_det(P,d):
     for z in(.0243,.0005,-.023):o=o-.0010*seam(Q[:,2]-z,.0012)*(Q[:,0]>.0)
     return o-.0014*seam(Q[:,1]-.030,.0016)-.0010*seam(Q[:,0]+.006,.0012)*(Q[:,1]>-.02)
 # ---- boots: overlapped shell clamped by micro-adjust buckles; the cuff leans with the shin ----
-AX=J['an'][0];AXU=AX;LEAN=-22.
+AX=J['an'][0];AXU=AX;LEAN=-25.3
 def shell(Q):
     y=Q[:,1];x=Q[:,0]-.004*np.clip((-y-.05)/.15,0,1);w=np.interp(y,[-.205,-.17,-.11,-.05,.03,.08,.105],[.030,.043,.0495,.0445,.0375,.0385,.034]);top=np.interp(y,[-.21,-.175,-.13,-.09,-.05,-.01,.1],[.050,.064,.078,.098,.128,.150,.150])
     z=Q[:,2];w=w*(1-.30*sstep(.35,1.05,z/top));q=np.stack([np.abs(x)-w+.020,np.abs(y+.049)-.153+.020,z-top+.020],-1);return ln(np.maximum(q,0))+np.minimum(q.max(-1),0)-.020
@@ -155,60 +165,50 @@ YEL=V(.93,.56,.008);BLK=V(.016,.018,.022);INK=V(.012,.012,.014);WHT=V(.80,.80,.7
 def mix(c,col,m):return c*(1-m[:,None])+col*m[:,None]
 def aa(d,w=.0012):return sstep(w,-w,d)
 def flat(P,c,r,m=0.):n=len(P);return np.tile(c,(n,1)).astype(float),np.full(n,r),np.full(n,m)
-def digits(x,z):
-    """'07' as 2D SDF, DIN-like, centred, ~0.2m tall."""
-    q=np.stack([np.abs(x+.062)-.043+.036,np.abs(z)-.10+.036],-1);o=np.abs(ln(np.maximum(q,0))+np.minimum(q.max(-1),0)-.036+.013)-.013
-    bar=np.maximum(np.abs(x-.062)-.046,np.abs(z-.087)-.0135);t=np.clip((.0735-z)/.1735,0,1);leg=np.maximum(np.abs((x-.062)-(.032-.062*t))-.0142,np.maximum(z-.0999,-.10-z))
-    return np.minimum(o,np.minimum(bar,leg))
 CHAR=V(.040,.044,.052);SLATE=V(.052,.058,.070);STEEL=V(.52,.53,.55);THREAD=V(.30,.31,.33)
 def stitch(x,along,off,gate=1.):return aa(np.abs(np.abs(x)-off)-.0006,.0005)*(np.sin(along*1150)>-.2)*gate
 def dust(c,r,P,k,sd,lo=.05):
     """Powder caught on the surface."""
     g=fbm(P*26,3,sd);m=np.clip(sstep(lo+.12,.5,g+.55*fbm(P*150,3,sd+9))*.9+sstep(.42,.60,noise(P*430,sd+3))*sstep(-.1,.3,g)*.5,0,1)*k;return mix(c,V(.80,.84,.90),m),r+(.85-r)*m
-def c_jacket(P):
-    A=absx(P);c,r,m=flat(P,CHAR,.68);sl=A[:,0]>.225;t=limb_t(A,J['sh'],J['el']);e=(A-J['wr'])@FA;fore=sl&(A[:,1]<.03);c=c*(1+.10*fbm(P*14,3,40))[:,None]
-    c=mix(c,SLATE,((P[:,2]>1.33+U)|sl)*1.);c=mix(c,WHT*.85,aa((np.abs(t-.70)-.08)*.29)*sl*(t<1)*(A[:,1]>-.02));c=mix(c,YEL,aa((np.abs(t-.805)-.022)*.29)*sl*(A[:,1]>-.02))
-    c=mix(c,INK,aa(-.050-e)*fore);c=mix(c,INK,aa(P[:,2]-(.952+U))*~sl);c=mix(c,INK*1.6,aa(np.abs(P[:,0])-.0055)*(P[:,1]<-.04)*(P[:,2]<1.6+U));c=mix(c,THREAD,stitch(P[:,1]-.055,P[:,2],.0052,~sl&(P[:,2]<1.40+U)))
-    c,r=dust(c,r,P,.35*fore*sstep(-.16,-.03,e),44,.15);return c,r,m
-GL=dict(F=[(0,0,0,1),(0,1,.55,1),(0,.55,.45,.55)],A=[(0,0,.32,1),(.32,1,.64,0),(.14,.34,.5,.34)],L=[(0,1,0,0),(0,0,.5,0)],I=[(0,0,0,1)],N=[(0,0,0,1),(0,1,.55,0),(.55,0,.55,1)],E=[(0,0,0,1),(0,1,.52,1),(0,.52,.45,.52),(0,0,.52,0)])
-def word(x,z,w='FALL LINE'):
-    d=np.full(len(x),9.);p=0.
-    for ch in w:
-        if ch==' ':p+=.55;continue
-        for a,b,c,e in GL[ch]:v=np.array([c-a,e-b]);q=np.stack([x-p-a,z-b],-1);h=np.clip(q@v/(v@v),0,1);d=np.minimum(d,ln(q-h[:,None]*v))
-        p+=.30 if ch=='I' else .86
-    return d-.105
+YEL=V(1.0,.565,.004);NIGHT=V(.016,.022,.040);ICE=V(.60,.69,.80)
+def smoke(P,q,sd):
+    """Night to ice, breaking up like cold smoke."""
+    n=fbm(P*V(9,9,6),4,sd);g=noise(P*260,sd+7)*.5+noise(P*130,sd+8)*.5;m=q+.34*n;return np.clip(sstep(.38,.92,m)+sstep(.25,.5,g)*sstep(.18,.5,m)*.55,0,1)
+def c_suit(P):
+    A=absx(P);z=P[:,2]-U;h,k,a=J['hip'],J['kn'],J['an'];s,e,w=J['sh'],J['el'],J['wr'];c,r,m=flat(P,NIGHT,.70);sg=np.where(P[:,0]>0,1,-1);armz=(A[:,0]>.21)&(z>1.08);lg=(z<.96)&~armz
+    t,u,v=bend(P,h,k,OUT);t2,u2,v2=bend(P,k,a,OUT);ta,ua,va=bend(P,s,e,OUT);tf,uf,vf=bend(P,e,w,OUT)
+    q=np.where(t<1,t*.52,.52+np.clip(t2,0,1)*.6)*lg;sm=smoke(P,q,500)*lg;fa=np.where(A[:,1]<.02,np.clip(tf,0,1),0)*armz;sm=np.maximum(sm,smoke(P,fa*.95,520)*armz);c=mix(c,ICE,sm);r=r+.10*sm
+    # yellow piping down the outside, broken where the knee panel starts
+    vv=np.where(t<1,v,v2);uu=np.where(t<1,u,u2);pipe=aa(np.abs(vv-.013)-.0052)*lg*(uu>0)*(z<1.0);c=mix(c,YEL,pipe);c=mix(c,INK,aa(np.abs(vv-.0215)-.0016)*lg*(uu>0))
+    rg=raglan(A);c=mix(c,YEL,aa(np.abs(rg-.009)-.0045)*(z>1.345)*(z<1.462)*(A[:,0]>.045)*(A[:,0]<.215))
+    # wordmark down the front of the thigh, the mark on each upper arm
+    d=(k-h)/np.linalg.norm(k-h);f=V(.55,-1,0);f=f-d*(f@d);f/=np.linalg.norm(f);ac=np.cross(d,f);L=np.linalg.norm(k-h);p_=A-h;front=(p_@f)>.02;W_=decal('cold',-sg*(t-.47)*L,p_@ac,.036)*front*(t<1)*lg;c=mix(c,V(.86,.87,.88),W_)
+    da=(e-s)/np.linalg.norm(e-s);fa_=np.cross(da,V(0,1,0));fa_/=np.linalg.norm(fa_);fa_=fa_*np.sign(fa_[2]);y_=A[:,1]-(s+(e-s)*np.clip(ta,0,1)[:,None])[:,1];mk=decal('mark',y_*sg,-(ta-.46)*np.linalg.norm(e-s),.062)*armz*(((A-s)@fa_)>0)*(ta<.9);c=mix(c,YEL,mk)
+    c=mix(c,INK*1.6,aa(np.abs(P[:,0])-.0050)*(P[:,1]<-.03)*(z>.98)*(z<1.5));c=c*(1+.10*fbm(P*18,3,40))[:,None];c,r=dust(c,r,P,.28*sstep(.60,.30,P[:,2])*lg,45,.15);return c,r,m
 def c_bib(P):
-    c,r,m=flat(P,YEL,.62);z=P[:,2]-(1.20+U);sx=np.where(P[:,1]>0,-1,1)   # readable from behind and in front
-    sc=1.18;c=mix(c,INK,aa(digits(P[:,0]*sx/sc,z/sc)))
-    c=mix(c,INK,aa(np.abs(P[:,2]-(.985+U))-.0125));c=mix(c,WHT,aa(np.abs(P[:,2]-(1.012+U))-.003))
-    c=mix(c,INK,aa(word((P[:,0]*sx+.105)/.030,(P[:,2]-(1.352+U))/.030)*.030));return c,r,m
-def c_pants(P):
-    A=absx(P);c,r,m=flat(P,CHAR*.80,.70);out=A[:,0]>.135;t=limb_t(A,J['hip'],J['kn']);y=A[:,1]-np.interp(P[:,2],[J['an'][2],J['kn'][2],J['hip'][2]],[J['an'][1],J['kn'][1],J['hip'][1]]);pk=pocket(P);c=c*(1+.10*fbm(P*14,3,41))[:,None]
-    k=ln((A-(J['kn']+V(0,-.075,.005)))/V(1.05,1,1.55));c=mix(c,SLATE*.75,aa(k-.078));c=mix(c,THREAD,stitch(k-.078,np.arctan2(A[:,2]-J['kn'][2],A[:,0]-J['kn'][0])*.08,.0045))
-    z=P[:,2];c=mix(c,YEL,aa(np.abs(y-.030)-.0062)*out*(z<J['kn'][2]-.085));c=mix(c,INK,aa(np.abs(y-.030)-.0026)*out*(z<J['kn'][2]-.085));c=mix(c,THREAD,stitch(pk,z+A[:,1],.0035)*(pk<0)*out);c=mix(c,THREAD,stitch(y-.052,z,.0050,out&(z<.95+U)&(pk>.004)))
-    lb=np.maximum(np.abs(t-.36)-.022,np.abs(A[:,1]-(J['hip'][1]+t*(J['kn'][1]-J['hip'][1]))-.010)-.016);c=mix(c,YEL,aa(lb)*out)
-    h=hem_z(P);c=mix(c,INK,aa(h-.045));r=np.where(h<.045,.5,r);c,r=dust(c,r,P,.75*sstep(.17,-.01,h),45,.10);return c,r,m
+    c,r,m=flat(P,YEL,.60);z=P[:,2]-U;b=P[:,1]>.01;u=np.where(b,-P[:,0],P[:,0]);v=z-1.235;band=aa(z-1.150);c=mix(c,V(.84,.85,.84),band);c=mix(c,INK,aa(np.abs(z-1.150)-.0016))
+    ink=np.where(b,decal('bib_back',u,v,.40),decal('bib_front',u,v,.40))*(np.abs(P[:,0])<.150);c=mix(c,NIGHT,ink);r=r-.12*ink;c=mix(c,INK,aa(-(trim(P)+.011))*0+aa(np.abs(trim(P)+.0055)-.0058));return c*(1+.05*fbm(P*22,3,42))[:,None],r,m
 def c_helmet(P):
-    c,r,m=flat(P,WHT,.30);x=np.abs(P[:,0]);top=P[:,2]>H[2]-.02
-    c=mix(c,YEL,aa(np.abs(x-.0)-.0165)*top);c=mix(c,INK,aa(np.abs(x-.021)-.0035)*top)
-    low=P[:,2]-(H[2]-.052);c=mix(c,INK,aa(low));r=np.where(low<0,.75,r);inn=(smin(ell(P,H+V(0,.012,0),(.122,.150,.128)),ell(P,H+V(0,.055,-.055),(.108,.098,.085)),.04)<-.0062)&(P[:,2]>H[2]+.03);c[inn]=INK;r[inn]=.8;return c,r,m
+    c,r,m=flat(P,V(.80,.81,.80),.20);x=np.abs(P[:,0]);z=P[:,2]-H[2];y=P[:,1]-H[1];sg=np.where(P[:,0]>0,1,-1)
+    sw=z-.020-.42*(y+.02);c=mix(c,NIGHT,sstep(.012,-.012,sw+.022*fbm(P*30,4,540)+.008*noise(P*300,541)));c=mix(c,YEL,aa(x-.0125)*(z>.0))   # night swept up into powder white
+    c=mix(c,YEL,decal('mark',(y-.045)*sg,z-.010,.058)*(x>.06));fr=decal('mark',P[:,0],z-.088,.030)*(y<-.05)*0;c=mix(c,NIGHT,fr)
+    low=z+.052;c=mix(c,INK,aa(low));r=np.where(low<0,.75,r);return c,r,m
 def c_lens(P):
     c,r,m=flat(P,V(.95,.42,.10),.05,.92);t=sstep(H[2]-.06,H[2]+.02,P[:,2]);return mix(c,V(.62,.10,.32),t),r,m
 def c_strap(P):
-    c,r,m=flat(P,INK,.8);zc=H[2]-.02+(P[:,1]-H[1])*.10;c=mix(c,YEL,aa(np.abs(P[:,2]-zc)-.0065));cl=np.abs(P[:,1]-H[1]-.145)<.02;c[cl]=INK*1.5;return c,np.where(cl,.4,r),m
+    c,r,m=flat(P,INK,.8);zc=H[2]-.02+(P[:,1]-H[1])*.10;sg=np.where(P[:,0]>0,1,-1);c=mix(c,YEL,decal('cold',(P[:,1]-H[1]-.03)*sg,P[:,2]-zc,.017)*(np.abs(P[:,0])>.05));c=mix(c,YEL,aa(np.abs(np.abs(P[:,2]-zc)-.0165)-.0012));cl=np.abs(P[:,1]-H[1]-.145)<.02;c[cl]=INK*1.5;return c,np.where(cl,.4,r),m
 def c_glove(P):
-    Q=P-HAND;c,r,m=flat(P,V(.030,.031,.034),.50);palm=Q[:,0]<-.014;c=mix(c,V(.062,.047,.034),palm*(Q[:,1]<.05)*1.);g=(Q[:,0]>.0405)&(np.abs(Q[:,1]+.006)<.026)&(np.abs(Q[:,2])<.041);c[g]=INK;r=np.where(g,.30,r)
+    Q=P-HAND;c,r,m=flat(P,V(.030,.031,.034),.50);palm=Q[:,0]<-.014;c=mix(c,V(.036,.034,.034),palm*(Q[:,1]<.05)*1.);g=(Q[:,0]>.0405)&(np.abs(Q[:,1]+.006)<.026)&(np.abs(Q[:,2])<.041);c[g]=INK;r=np.where(g,.30,r)
     c=mix(c,YEL,aa(np.abs(Q[:,1]-.082)-.0125)*(np.abs(Q[:,2])<.022)*(Q[:,0]>0));gz=Q[:,1]>.096;c[gz]=CHAR;r=np.where(gz,.72,r);c,r=dust(c,r,P,.30,46,.2);return c,r,m
 def buckles(c,r,m,k):c[k]=STEEL;return c,np.where(k,.30,r),np.where(k,1.,m)
 def c_boot(P):
-    Q=P-V(AX,0,U);x,y,z=Q.T;c,r,m=flat(P,WHT*.90,.30);b=shell(Q);c=mix(c,INK*1.3,aa(z-.0405-.012*sstep(-.02,.08,y)));c=mix(c,YEL,aa(np.abs(z-.046-.012*sstep(-.02,.08,y))-.0022))
+    Q=P-V(AX,0,U);x,y,z=Q.T;c,r,m=flat(P,NIGHT*1.5,.26);b=shell(Q);c=mix(c,INK*1.3,aa(z-.0405-.012*sstep(-.02,.08,y)));c=mix(c,YEL,aa(np.abs(z-.046-.012*sstep(-.02,.08,y))-.0022))
     k=np.zeros(len(P),bool)
     for yy in(-.132,-.078):
         v=y-yy+(z-.07)*.42;st=(np.abs(v)<.0095)&(b>.0018)&(z>.047);c[st]=INK*1.5;k|=st&((x>.010)|(x<-.010))
     k|=(np.hypot(y-.030,z-.122)<.0142)&(np.abs(x)>.0405);c,r,m=buckles(c,r,m,k);c,r=dust(c,r,P,.65*sstep(.10,.02,z)*(b<.0018),47,.10);return c,r,m
 def c_cuff(P):
-    Q=cuffQ(P);x,y,z=Q.T;c,r,m=flat(P,WHT*.90,.30);t=np.clip((z-.13)/.215,0,1);cy=.002-.010*t;k=np.hypot(x/.94,(y-cy)/1.10);b=k-(.0535+.0135*t);a=np.arctan2(x,-(y-cy));bk=np.zeros(len(P),bool)
+    Q=cuffQ(P);x,y,z=Q.T;c,r,m=flat(P,NIGHT*1.5,.26);t=np.clip((z-.13)/.215,0,1);cy=.002-.010*t;k=np.hypot(x/.94,(y-cy)/1.10);b=k-(.0535+.0135*t);a=np.arctan2(x,-(y-cy));bk=np.zeros(len(P),bool)
     sp=(np.abs(x)<.0205)&(y>.03)&(z>.15)&(z<.325);c[sp]=INK*1.5;c=mix(c,YEL,aa(np.abs(np.abs(x)-.026)-.0022)*(y>.03)*(z>.15)*(z<.30))
     for zz in(.196,.262):st=(np.abs(z-zz)<.0105)&(b>.0018)&(y<cy+.02);c[st]=INK*1.5;bk|=st&(((a>.28)&(a<1.14))|(a<-.18))
     c,r,m=buckles(c,r,m,bk);p=(np.abs(z-.318)<.0195)&(b>-.002);c[p]=INK*1.3;r=np.where(p,.8,r);m=np.where(p,0.,m);inn=(b<-.0055)&(z>.29);c[inn]=INK;r=np.where(inn,.9,r)
@@ -227,46 +227,34 @@ def c_ski(P):
     t=np.interp(u,[0,.1,.35,.5,.7,1],[.004,.006,.014,.018,.014,.005]);rise=.115*np.clip((.17-u)/.17,0,1)**2.1+.018*np.clip((u-.94)/.06,0,1)**2;h=P[:,2]-rise
     e=h<t*.38;c[e]=V(.55,.56,.58);m=np.where(e,1.,m);r=np.where(e,.25,r);b=h<.0006;c[b]=INK;m=np.where(b,0.,m);return c,r,m
 
+HS=.93;HC=V(0,.004,1.60+U)
+def small(f):return lambda P,*a:f((P-HC)/HS+HC,*a)*HS
+def smallc(f):return lambda P:f((P-HC)/HS+HC)
 PARTS=[]   # high, low, colour fn, bone rule, material slot
 def part(name,f,lo,hi,vh,vl,col,bone,det=None,dec=None,slot='shell',up=True):
-    q=1.6 if QUICK else 1.;h=sdf_mesh(name+'_hi',f,lo,hi,vh*q,0,det);l=sdf_mesh(name,f,lo,hi,vl);set_attr(h,'rest',verts(h))
+    q=1. if not QUICK else 1.6 if RES>=1024 else 2.6;h=sdf_mesh(name+'_hi',f,lo,hi,vh*q,0,det);l=sdf_mesh(name,f,lo,hi,vl);set_attr(h,'rest',verts(h))
     if dec:decimate(l,dec)
     if up:
         for o in(h,l):put_verts(o,verts(o)+D)
     PARTS.append([h,l,col,bone,slot]);print(name,len(h.data.polygons),len(l.data.polygons),flush=True)
-def covered(P):   # under the bib cloth itself and at least 2 cm inside its edge
-    from mathutils.kdtree import KDTree
-    b=sew('bib');v=verts(b);ec=np.zeros(len(b.data.edges),int);li=np.empty(len(b.data.loops),int);b.data.loops.foreach_get('edge_index',li);np.add.at(ec,li,1);rim=v[np.unique(edges(b)[ec==1])]
-    def near(Q):
-        k=KDTree(len(Q))
-        for i,q in enumerate(Q):k.insert(q,i)
-        k.balance();return np.array([k.find(p)[2] for p in P])
-    d,e=near(v),near(rim);bpy.data.objects.remove(b);c=(d<.030)&(e>.020);print('covered',c.sum(),'of',len(P),'rim',len(rim),flush=True);return c
-def garment(name,det,col,tris,solid=0,hide=None):
-    from mathutils.kdtree import KDTree
-    o=sew(name);R0=attr(o,'rest').copy()
-    if solid:
-        m=o.modifiers.new('t','SOLIDIFY');m.thickness=solid;m.offset=-1;m.use_rim=True;select([o]);bpy.ops.object.modifier_apply(modifier='t');R0=attr(o,'rest').copy()
-    h=refine(o,1 if QUICK else 2);bump(h,det);l=o;relax(l,1,k=.3);S0=verts(l).copy();kd=KDTree(len(S0))
-    for i,v in enumerate(S0):kd.insert(v,i)
-    kd.balance();decimate(l,tris/(2*len(l.data.polygons)));N0=normals(l);rest=np.array([R0[kd.find(v)[1]] for v in verts(l)])
-    if solid:   # inner and outer sheets rest apart
-        rest=rest
-    if hide is not None:
-        k=hide(rest)&covered(verts(l));bm=bmesh.new();bm.from_mesh(l.data);bm.verts.ensure_lookup_table();bmesh.ops.delete(bm,geom=[v for v in bm.verts if k[v.index]],context='VERTS');bm.to_mesh(l.data);bm.free();rest=rest[~k]
-    set_attr(l,'rest',rest)
-    if hide is not None:   # tuck the jacket's edge in beneath the bib
-        for q in(h,l):R=attr(q,'rest');z=R[:,2];b=((z>BZ0-.004)&(z<BZ1)&(np.abs(R[:,0])<np.interp(z,[BZ0,1.2+U,1.36+U,1.47+U],[.30,.30,.162,.128])-.004)&(torso(R)<.035)&~sleeve_in(R,normals(q)));put_verts(q,verts(q)-normals(q)*(.016*b)[:,None])
-    for q in(h,l):put_verts(q,verts(q)+D)
-    PARTS.append([h,l,col,'skin','cloth']);print(name,len(h.data.polygons),len(l.data.polygons),flush=True)
-def sleeve_in(P,N):return (np.abs(P[:,0])>.13)&(N[:,0]*np.sign(P[:,0])<-.05)   # inner sleeve: beside the ribs, facing them
-def under_bib(P):
-    z=P[:,2];lim=np.interp(z,[BZ0,1.2+U,1.36+U,1.47+U],[.30,.30,.162,.128])-.018;return (z>BZ0+.018)&(z<BZ1-.03)&(np.abs(P[:,0])<lim)&(torso(P)<.035)&(ln(P-V(0,0,1.56+U))>.16)
-garment('jacket',jacket_det,c_jacket,22000,hide=under_bib);garment('bib',bib_det,c_bib,12000,.0025);garment('pants',pants_det,c_pants,20000)
-part('helmet',helmet,(-.16,-.21,1.51),(.16,.20,1.90),.0016,.0040,c_helmet,'head',None,.35)
-part('lens',goggle_lens,(-.13,-.18,1.61),(.13,0,1.80),.0018,.0034,c_lens,'head',None,.35,slot='lens')
-part('frame',goggle_frame,(-.13,-.18,1.61),(.13,0,1.80),.0018,.0034,lambda P:flat(P,INK*1.3,.45),'head',None,.35)
-part('strap',strap,(-.16,-.21,1.59),(.16,.22,1.81),.0016,.0032,c_strap,'head',None,.35,slot='cloth')
+part('suit',suit,(-.50,-.42,.25),(.50,.26,1.66),.0014,.0062,c_suit,'skin',suit_det,.62,slot='suit')
+part('bib',bib,(-.26,-.24,1.06),(.26,.26,1.60),.0014,.0036,c_bib,'skin',bib_det,.40,slot='cloth')
+for o in PARTS[-1][:2]:   # only the outer face of the bib and its edge
+    P=verts(o)-D;k=suit(P)<.0004;bm=bmesh.new();bm.from_mesh(o.data);bm.verts.ensure_lookup_table();bmesh.ops.delete(bm,geom=[v for v in bm.verts if k[v.index]],context='VERTS')
+    left=set(bm.faces);isl=[]   # keep the bib, drop scraps that form on the inner arm
+    while left:
+        st=[left.pop()];c=set(st)
+        while st:
+            for e_ in st.pop().edges:
+                for g_ in e_.link_faces:
+                    if g_ in left:left.discard(g_);c.add(g_);st.append(g_)
+        isl.append(c)
+    isl.sort(key=len);bmesh.ops.delete(bm,geom=[g_ for c in isl[:-1] for g_ in c],context='FACES');bm.to_mesh(o.data);bm.free();o.data.update();print('bib islands',[len(c) for c in isl][-4:])
+print('bib',len(PARTS[-1][1].data.polygons))
+part('helmet',small(helmet),(-.16,-.21,1.51),(.16,.20,1.90),.0016,.0040,smallc(c_helmet),'head',None,.35)
+part('lens',small(goggle_lens),(-.13,-.18,1.61),(.13,0,1.80),.0018,.0034,smallc(c_lens),'head',None,.35,slot='lens')
+part('frame',small(goggle_frame),(-.13,-.18,1.61),(.13,0,1.80),.0018,.0034,lambda P:flat(P,INK*1.3,.45),'head',None,.35)
+part('strap',small(strap),(-.16,-.21,1.59),(.16,.22,1.81),.0016,.0032,smallc(c_strap),'head',None,.35,slot='cloth')
 part('gaiter',gaiter,(-.12,-.17,1.44),(.12,.12,1.78),.0024,.007,lambda P:dust(*flat(P,CHAR*.8,.85)[:2],P,.45*sstep(-.09,-.125,P[:,1]),49,.05)+(np.zeros(len(P)),),'neckhead',gaiter_det,slot='cloth')
 def pair(name,*a,bone,**k):
     part(name,*a,bone,**k);h,l,c,b,sl=PARTS[-1];l.name=name+'_L';PARTS[-1][3]=bone+'_L';PARTS.append([None,mirror_ob(l,name+'_R'),c,bone+'_R',sl])
@@ -282,10 +270,8 @@ skis()
 
 # UVs: mirrored parts share their twin's texels
 base=[p for p in PARTS if p[0]]
-G=[p for p in base if 'rest' in p[1].data.attributes];settled=[verts(p[1]).copy() for p in G]
-for p in G:put_verts(p[1],attr(p[1],'rest'))
+for p in base:set_attr(p[0],'rest',attr(p[0],'rest') if 'rest' in p[0].data.attributes else verts(p[0]))
 unwrap([p[1] for p in base],.0012)
-for p,v in zip(G,settled):put_verts(p[1],v)
 twin=None
 for p in PARTS:
     if p[0]:twin=p[1]
@@ -319,7 +305,7 @@ rm[:,0]=ao;col=np.clip(col,0,1)*(.55+.45*ao)[:,None]
 srgb=np.where(col<.0031308,col*12.92,1.055*col**(1/2.4)-.055)
 C=img('skier_c',RES,color=True);put(C,np.concatenate([srgb,np.ones((RES*RES,1))],1))
 O=img('skier_orm',RES//2);o2=rm.reshape(RES,RES,3)[::2,::2].reshape(-1,3);put(O,np.concatenate([o2,np.ones((len(o2),1))],1));N.pack()
-MAT={n:pbr(n,C,N,O) for n in('cloth','shell','leather','lens')}
+MAT={n:pbr(n,C,N,O) for n in('suit','cloth','shell','leather','lens')}
 
 # ---------- rig ----------
 arm_=bpy.data.armatures.new('rig');rig=bpy.data.objects.new('rig',arm_);s.collection.objects.link(rig);select([rig]);bpy.ops.object.mode_set(mode='EDIT')
@@ -329,42 +315,52 @@ u=lambda k:J[k]+D
 bone('pelvis',u('pelvis'),u('spine'));bone('spine',u('spine'),u('chest'),'pelvis');bone('chest',u('chest'),u('neck'),'spine');bone('neck',u('neck'),u('head'),'chest');bone('head',u('head'),u('head')+V(0,0,.2),'neck')
 for n,sx in(('L',1),('R',-1)):
     m=lambda v:mir(v,sx)
-    bone('uparm_'+n,m(u('sh')),m(u('el')),'chest');bone('foarm_'+n,m(u('el')),m(u('wr')),'uparm_'+n);bone('hand_'+n,m(HAND+D),m(HAND+D)+V(0,0,-.1),'foarm_'+n)
+    bone('clav_'+n,m(u('clav')),m(u('sh')),'chest');bone('uparm_'+n,m(u('sh')),m(u('el')),'clav_'+n);bone('foarm_'+n,m(u('el')),m(u('wr')),'uparm_'+n);bone('hand_'+n,m(HAND+D),m(HAND+D)+V(0,0,-.1),'foarm_'+n)
     bone('thigh_'+n,m(u('hip')),m(u('kn')),'pelvis');bone('shin_'+n,m(u('kn')),m(u('an')),'thigh_'+n);bone('foot_'+n,(sx*AX,0,0),(sx*AX,-.2,0));bone('ski_'+n,(sx*AX,0,0),(sx*AX,.2,0))
+    for h_,j,par in(('hipj_','hip','pelvis'),('knee_','kn','thigh_'+n),('shj_','sh','clav_'+n),('elbow_','el','uparm_'+n)):bone(h_+n,m(u(j)),m(u(j))+V(0,0,.05),par)   # half-way joints keep a bent limb round
 bpy.ops.object.mode_set(mode='OBJECT')
 segs={b.name:(np.array(b.head_local),np.array(b.tail_local)) for b in arm_.bones}
-RAD=dict(pelvis=.13,spine=.13,chest=.12,uparm=.08,foarm=.06,thigh=.095,shin=.080,neck=.07)
+HEAT=['pelvis','spine','chest','neck']+[a+'_'+b for a in('clav','uparm','foarm','thigh','shin') for b in'LR'];HALF=[(h+b,p if p=='pelvis' else p+b,c+b) for h,p,c in(('hipj_','pelvis','thigh_'),('knee_','thigh_','shin_'),('shj_','clav_','uparm_'),('elbow_','uparm_','foarm_')) for b in'LR']
+def heat(o):
+    """Weights by diffusion through the body's volume, then the half-way joints take the overlap."""
+    for b in arm_.bones:b.use_deform=b.name in HEAT
+    select([o,rig],rig);bpy.ops.object.parent_set(type='ARMATURE_AUTO');W=np.zeros((len(HEAT)+len(HALF),len(o.data.vertices)));ix={g.index:HEAT.index(g.name) for g in o.vertex_groups if g.name in HEAT}
+    for v in o.data.vertices:
+        for g in v.groups:
+            if g.group in ix:W[ix[g.group],v.index]=g.weight
+    print('unweighted',(W.sum(0)<.01).sum());o.vertex_groups.clear();o.modifiers.clear();o.parent=None;W/=np.maximum(W.sum(0),1e-6);e=edges(o);nn=np.maximum(np.bincount(e.ravel(),minlength=W.shape[1]),1)
+    for _ in range(4):W=.5*W+.5*np.array([(np.bincount(e[:,0],w[e[:,1]],len(nn))+np.bincount(e[:,1],w[e[:,0]],len(nn)))/nn for w in W])
+    for i,(h_,p_,c_) in enumerate(HALF):a,b=HEAT.index(p_),HEAT.index(c_);k=np.minimum(W[a],W[b])*.9;W[a]-=k;W[b]-=k;W[len(HEAT)+i]+=2*k
+    q=np.sort(W,0)[-4];W[W<q]=0;return W/W.sum(0)
+from mathutils.kdtree import KDTree
+SUIT=next(p[1] for p in PARTS if p[1].name.startswith('suit'));WS=heat(SUIT);SKIN=HEAT+[h[0] for h in HALF];KD=KDTree(len(SUIT.data.vertices))
+for i,v in enumerate(SUIT.data.vertices):KD.insert(v.co,i)
+KD.balance()
+def worn(P):   # anything worn over the suit moves exactly with it
+    W=np.zeros((len(SKIN),len(P)))
+    for i,p in enumerate(P):
+        for _,j,d in KD.find_n(p,6):W[:,i]+=WS[:,j]/(d*d+1e-7)
+    W/=W.sum(0);q=np.sort(W,0)[-4];W[W<q]=0;return W/W.sum(0)
+# the bib is stretched cloth: it rides on the trunk and collarbones, evenly, and the suit around its edge moves with it
+BIB_=next(p[1] for p in PARTS if p[1].name.startswith('bib'));kb=KDTree(len(BIB_.data.vertices))
+for i,v_ in enumerate(BIB_.data.vertices):kb.insert(v_.co,i)
+kb.balance()
+def prune(W):q=np.sort(W,0)[-4];W=np.where(W<q,0,W);return W/W.sum(0)
+def spread(W,o,n):
+    e=edges(o);nn=np.maximum(np.bincount(e.ravel(),minlength=W.shape[1]),1)
+    for _ in range(n):W=.5*W+.5*np.array([(np.bincount(e[:,0],w[e[:,1]],len(nn))+np.bincount(e[:,1],w[e[:,0]],len(nn)))/nn for w in W])
+    return W
+WB=worn(verts(BIB_));arms=[i for i,b in enumerate(SKIN) if b[:-1] in('uparm_','shj_','foarm_','elbow_')]
+for i in arms:j=SKIN.index('clav_'+SKIN[i][-1]);WB[j]+=WB[i]*.6;WB[i]*=.4
+WB=spread(WB,BIB_,60);ps=verts(SUIT);near=[kb.find_n(q,4) for q in ps];dn=np.array([q[0][2] for q in near]);bl=sstep(.050,.0,trim(ps-D))*sstep(.060,.020,dn)*sstep(.97,.6,sum(WS[i] for i in arms if SKIN[i][:4]!='shj_'))
+WN=np.array([np.average(WB[:,[q[1] for q in ns]],axis=1,weights=[1/(q[2]**2+1e-7) for q in ns]) for ns in near]).T;WS=prune(spread(WS*(1-bl)+WN*bl,SUIT,2));WB=prune(WB);print('rim follows bib',(bl>.5).sum())
 for h,l,f,rule,slot in PARTS:
     P=verts(l)
     if rule=='skin':
-        legs=l.name.startswith('pants');names=(['pelvis']+[a+'_'+b for a in('thigh','shin') for b in'LR']) if legs else (['pelvis','spine','chest']+([] if l.name.startswith('bib') else [a+'_'+b for a in('uparm','foarm') for b in'LR']))
-        DD=[]
-        for n in names:
-            a,b=segs[n];d=cone(P,a,b,0,0)-RAD[n.split('_')[0]]
-            if n.endswith('_L'):d=d+np.where(P[:,0]<(-.03 if legs else 0),.5,0)
-            if n.endswith('_R'):d=d+np.where(P[:,0]>(.03 if legs else 0),.5,0)
-            DD.append(d)
-        DD=np.array(DD);W=np.exp(-(DD-DD.min(0))/.030)
-        if legs:
-            sidew=sstep(-.035,.035,P[:,0]);z=P[:,2]-D[2]
-            for i,n in enumerate(names):
-                if n!='pelvis':a,b=segs[n];W[i]=np.exp(-(cone(P,a,b,0,0)-RAD[n.split('_')[0]]-DD.min(0))/.030)*(sidew if n.endswith('L') else 1-sidew)
-            W[0]*=sstep(.93+U,1.03+U,z)*3+.03
-        if l.name.startswith('jacket'):
-            R=attr(l,'rest');z=R[:,2];lim=np.interp(z,[BZ0,1.2+U,1.36+U,1.47+U],[.30,.30,.162,.128]);free=np.maximum(np.maximum(sstep(lim+.01,lim+.055,np.abs(R[:,0])),sstep(.035,.075,torso(R))),np.maximum(sstep(BZ0,BZ0-.05,z),sstep(BZ1,BZ1+.03,z)))
-            # the inside of a sleeve lies against the ribs but faces away from its own arm bone: that still belongs to the arm
-            best=np.full(len(P),9.);face=np.zeros(len(P));nl=normals(l)
-            for n in names:
-                if 'arm' not in n:continue
-                a,b=segs[n];q=a+limb_t(P,a,b).clip(0,1)[:,None]*(b-a);v=P-q;d=ln(v)+np.where((P[:,0]<0)==n.endswith('L'),9,0);k=d<best;best=np.where(k,d,best);face=np.where(k,(v*nl).sum(1)/np.maximum(ln(v),1e-6),face)
-            zs=segs['uparm_L'][0][2];free=np.maximum(free,sstep(.1,.45,face)*sstep(zs-.02,zs-.09,P[:,2])*sstep(.14,.10,best))
-            W[[i for i,n in enumerate(names) if 'arm' in n]]*=free
-            W[2]+=1e-6
-        W/=W.sum(0);e=edges(l);nn=np.maximum(np.bincount(e.ravel(),minlength=len(P)),1)
-        for _ in range(6):W=.5*W+.5*np.array([(np.bincount(e[:,0],w[e[:,1]],len(P))+np.bincount(e[:,1],w[e[:,0]],len(P)))/nn for w in W])
-        W[W<.02]=0;W/=W.sum(0)
+        names=SKIN;W=WS if l is SUIT else worn(P)
+        if l is BIB_:W=WB
     elif rule=='neckhead':
-        q=sstep(1.52+U,1.62+U,P[:,2]-D[2]);names=['neck','head'];W=np.array([1-q,q])
+        q=sstep(1.515+U,1.60+U,P[:,2]-D[2]);names=SKIN+['head'];W=np.concatenate([worn(P)*(1-q),[q]])
     elif rule.startswith('hand') and l.name.startswith('glove'):q=sstep(.040,.078,P[:,1]-(HAND+D)[1]);names=[rule,'foarm_'+rule[-1]];W=np.array([1-q,q])   # the gauntlet stays on the wrist
     else:names=[rule];W=np.ones((1,len(P)))
     for n,w in zip(names,W):
@@ -373,6 +369,8 @@ for h,l,f,rule,slot in PARTS:
     l.data.materials.clear();l.data.materials.append(MAT[slot])
     for a in('rest',):
         if a in l.data.attributes:l.data.attributes.remove(l.data.attributes[a])
+ps=verts(SUIT);nb=np.array([kb.find(q)[2] for q in ps]);ts=trim(ps-D);k=(ts<-.026)&(nb<.013);n_=normals(SUIT);sink=.006*sstep(.004,-.006,ts)*(nb<.013);put_verts(SUIT,ps-n_*sink[:,None])
+bm=bmesh.new();bm.from_mesh(SUIT.data);bm.verts.ensure_lookup_table();bmesh.ops.delete(bm,geom=[v for v in bm.verts if k[v.index]],context='VERTS');bm.to_mesh(SUIT.data);bm.free();SUIT.data.update();print('suit under bib cut',k.sum())   # hidden, and could only poke through; its rim tucks in beneath the hem
 lows=[p[1] for p in PARTS]
 for p in base:bpy.data.objects.remove(p[0])
 select(lows);bpy.ops.object.join();body_=bpy.context.view_layer.objects.active;body_.name='skier'
@@ -381,4 +379,4 @@ print('TRIS',sum(len(p.vertices)-2 for p in body_.data.polygons))
 if not QUICK:bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT,'blender','skier.blend'),compress=True)
 export('skier_draft' if QUICK else 'skier',[rig,body_],76)
 if QUICK:
-    preview('sk_front',(1.3,-2.5,1.5),(0,-.05,.85),50,900,1100,24);preview('sk_back',(1.6,2.3,1.6),(0,-.05,.85),50,900,1100,24);preview('sk_boot',(.95,-.75,.55),(.14,-.05,.2),50,900,700,24);preview('sk_hand',(1.0,-.9,1.35),(.30,-.15,1.10),65,900,700,24)
+    preview('sk_front',(1.3,-2.5,1.5),(0,-.05,.92),50,900,1100,24);preview('sk_back',(1.6,2.3,1.6),(0,-.05,.92),50,900,1100,24);preview('sk_boot',(.95,-.75,.55),(.14,-.05,.2),50,900,700,24);preview('sk_hand',(1.0,-.9,1.35),(.30,-.15,1.10),65,900,700,24)

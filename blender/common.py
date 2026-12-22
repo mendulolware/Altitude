@@ -67,7 +67,7 @@ def sdf_mesh(name,f,lo,hi,vox,adapt=0.,detail=None,reach=.03):
     act=np.nonzero(np.abs(dc)<B*vox*1.3+reach)[0];S=4;sub=np.stack(np.meshgrid(*[np.arange(0,B,S)]*3,indexing='ij'),-1).reshape(-1,3);off=np.stack(np.meshgrid(*[np.arange(S)]*3,indexing='ij'),-1).reshape(-1,3)
     for s0 in range(0,len(act),4000):      # second probe on 4-voxel cells, then the cells the surface really crosses
         cells=(np.stack(np.unravel_index(act[s0:s0+4000],nb),-1)*B)[:,None]+sub[None];cells=cells.reshape(-1,3);d0=f((cells+(S-1)/2)*vox+lo);sg=np.where(d0<0,-1.,1.)*3*vox
-        I=(cells[:,None]+off[None]).reshape(-1,3);out[I[:,0],I[:,1],I[:,2]]=np.repeat(sg,len(off));cells=cells[np.abs(d0)<S*vox*1.6+min(reach,.03)]
+        I=(cells[:,None]+off[None]).reshape(-1,3);out[I[:,0],I[:,1],I[:,2]]=np.repeat(sg,len(off));cells=cells[np.abs(d0)<S*vox*1.6+reach]
         for c0 in range(0,len(cells),10000):
             I=(cells[c0:c0+10000,None]+off[None]).reshape(-1,3);P=I*vox+lo;d=f(P)
             if detail is not None:
