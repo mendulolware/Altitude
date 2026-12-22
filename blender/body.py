@@ -68,7 +68,8 @@ def leg(P):
     d=smin(d,mus(A,k+S*.04+b*.022-o*.022,k+S*.66+b*.012-o*.010,.030,.054,.026,.45),.022);return smin(d,mus(A,k+S*.10+o*.018-b*.012,k+S*.80+o*.006-b*.008,.026,.036,.024,.35),.02)
 def suit(P):
     """Skin plus the suit's few millimetres; the crotch, the armpits and the seat blend like stretched fabric."""
-    A=absx(P);t=torso(P);a=arm(P);d=smin(t,a,.040);l=leg(P);w=.045*sstep(.80,.98,P[:,2]-U)+.012;h=np.clip(.5+.5*(l-d)/w,0,1);d=l*(1-h)+d*h-w*h*(1-h);return d-.0035
+    A=absx(P);z=P[:,2]-U;P=P.copy();P[:,0]=np.sqrt(A[:,0]**2+(.034*sstep(.79,.87,z)*sstep(1.08,.98,z)*sstep(-.03,.04,P[:,1]))**2)   # stretch cloth bridges the seat instead of following it
+    t=torso(P);a=arm(P);d=smin(t,a,.040);l=leg(P);w=.045*sstep(.80,.98,P[:,2]-U)+.012;h=np.clip(.5+.5*(l-d)/w,0,1);d=l*(1-h)+d*h-w*h*(1-h);return d-.0035
 if __name__=='__main__':
     s=reset();o=sdf_mesh('b',suit,(-.62,-.45,.22),(.62,.30,1.72),.005,reach=.09);put=verts(o)
     m=bpy.data.materials.new('m');m.use_nodes=True;n=next(x for x in m.node_tree.nodes if x.type=='BSDF_PRINCIPLED');n.inputs['Base Color'].default_value=(.32,.33,.35,1);n.inputs['Roughness'].default_value=.45;o.data.materials.append(m)

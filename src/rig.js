@@ -6,7 +6,7 @@ const basis = (d, p) => { const y = d.clone().normalize(), z = p.clone().addScal
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), bell = (t, c, w) => Math.exp(-(((t - c) / w) ** 2));
 /** A damped spring: snappy but never teleports, and overshoots a little when z < 1. */
 class Spring { constructor(x, w, z = 1) { Object.assign(this, { x, w, z, v: 0 }); } to(t, dt, a = 0) { const n = Math.ceil(dt * 90), h = dt / n; for (let i = 0; i < n; i++) { this.v += ((t - this.x) * this.w * this.w - 2 * this.z * this.w * this.v + a) * h; this.x += this.v * h; } return this.x; } }
-const POLE = 1.075, TUCK = { hand: [.086, .411, .074], elbow: [.75, -1.046, .70], pit: [.245, .021, .080] };   // the tuck in the chest's frame: wrists under the chin, elbows low, shafts pinched under the arms and level past the hips
+const POLE = 1.075, TUCK = { hand: [.086, .411, .110], elbow: [.75, -1.046, .70], pit: [.270, .021, .180] };   // the tuck in the chest's frame: wrists under the chin, elbows low, shafts under the chest and out past the thighs
 /** Closest points of the pole h + d t (0..L) and the segment a-b: writes them to p and k, returns t. Runs thousands of times a frame, so it allocates nothing. */
 function segs(h, d, L, a, b, p, k) {
   const ex = b.x - a.x, ey = b.y - a.y, ez = b.z - a.z, wx = h.x - a.x, wy = h.y - a.y, wz = h.z - a.z, E = ex * ex + ey * ey + ez * ez, f = ex * wx + ey * wy + ez * wz, c = d.x * wx + d.y * wy + d.z * wz, g = d.x * ex + d.y * ey + d.z * ez, D = E - g * g;

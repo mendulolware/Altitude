@@ -27,9 +27,9 @@ def suit_det(P,d):
     A=absx(P);h,k,a=J['hip'],J['kn'],J['an'];s,e,w=J['sh'],J['el'],J['wr'];z=P[:,2]-U;o=np.zeros(len(P))
     trunk=(A[:,0]<.20)&(z>.86);armz=(A[:,0]>.21)&(z>1.08);lg=(z<.96)&~armz
     back=lambda c,w_:sstep(-.02,.05,(A-c)[:,1])*.75+.25
-    o+=wrinkle(P,h,k,30,401,.0042,[(1.0,.060)])*lg*back(k,0)+wrinkle(P,k,a,30,411,.0036,[(0,.050),(.95,.10)])*lg*back(k,0)*(z<.72)+wrinkle(P,h,k,24,421,.0040,[(.06,.055)])*(z<1.0)*~armz
+    o+=wrinkle(P,h,k,30,401,.0062,[(1.0,.060)])*lg*back(k,0)+wrinkle(P,k,a,30,411,.0050,[(0,.050),(.95,.10)])*lg*back(k,0)*(z<.72)+wrinkle(P,h,k,24,421,.0056,[(.06,.055)])*(z<1.0)*~armz+wrinkle(P,h,k,15,425,.0058,[(.20,.060)],.8)*lg*sstep(.0,.05,(A-h)[:,1])
     o+=(wrinkle(P,s,e,30,431,.0036,[(1.,.050),(.05,.045)])*(A[:,1]>-.10)+wrinkle(P,e,w,32,441,.0034,[(0,.050),(.9,.05)])*(A[:,1]<.06))*armz
-    o+=wrinkle(P,(0,0,1.0+U),(0,0,1.40+U),20,451,.0042,[(.24,.055)],1.6)*trunk+wrinkle(P,(0,0,1.36+U),(0,0,1.50+U),16,461,.0030,[(.1,.05)],2.)*(A[:,0]>.12)*(A[:,0]<.24)*(z>1.2)
+    o+=wrinkle(P,(0,0,1.0+U),(0,0,1.40+U),20,451,.0056,[(.24,.055)],1.6)*trunk+wrinkle(P,(0,0,1.36+U),(0,0,1.50+U),16,461,.0030,[(.1,.05)],2.)*(A[:,0]>.12)*(A[:,0]<.24)*(z>1.2)
     # flat-locked seams: outside and inside of the leg, knee panel, raglan shoulder, sleeve, zip
     t,u,v=bend(P,h,k,OUT);t2,u2,v2=bend(P,k,a,OUT);th=lg&(t<1);sh=lg&(t>=1);fl=lambda x,al,g:g*(.0009*sstep(.0042,.0030,np.abs(x))-.0011*seam(x,.0008)-.0007*seam(np.abs(x)-.0045,.0008)+.0003*np.sin(al*2600)*sstep(.0042,.0030,np.abs(x)))
     o+=fl(v,P[:,2],th&(u>0))+fl(v2,P[:,2],sh&(u2>0))+fl(v,P[:,2],th&(u<0)&(t>.15))
@@ -197,7 +197,7 @@ def c_bib(P):
     ink=np.where(b,decal('bib_back',u,v,.40),decal('bib_front',u,v,.40))*(np.abs(P[:,0])<.150);c=mix(c,NIGHT,ink);r=r-.12*ink;c=mix(c,INK,aa(-(trim(P)+.0113)));return c*(1+.05*fbm(P*22,3,42))[:,None],r,m
 def c_helmet(P):
     c,r,m=flat(P,V(.80,.81,.80),.20);x=np.abs(P[:,0]);z=P[:,2]-H[2];y=P[:,1]-H[1];sg=np.where(P[:,0]>0,1,-1)
-    sw=z-.020-.42*(y+.02);c=mix(c,NIGHT,sstep(.012,-.012,sw+.022*fbm(P*30,4,540)+.008*noise(P*300,541)));c=mix(c,YEL,aa(x-.0125)*(z>.0))   # night swept up into powder white
+    sw=z-.020-.42*(y+.02);c=mix(c,NIGHT,aa(sw));c=mix(c,YEL,aa(np.abs(sw-.0062)-.0016));c=mix(c,YEL,aa(x-.0125)*(z>.0))   # night swept up into white, edged with a yellow pinstripe
     c=mix(c,YEL,decal('mark',(y-.098)*sg,z-.054,.046)*(x>.05));fr=decal('mark',P[:,0],z-.088,.030)*(y<-.05)*0;c=mix(c,NIGHT,fr)
     low=z+.052;c=mix(c,INK,aa(low));r=np.where(low<0,.75,r);return c,r,m
 def c_lens(P):
@@ -361,7 +361,8 @@ def spread(W,o,n):
     for _ in range(n):W=.5*W+.5*np.array([(np.bincount(e[:,0],w[e[:,1]],len(nn))+np.bincount(e[:,1],w[e[:,0]],len(nn)))/nn for w in W])
     return W
 WB=worn(verts(BIB_));arms=[i for i,b in enumerate(SKIN) if b[:-1] in('uparm_','shj_','foarm_','elbow_')]
-for i in arms:j=SKIN.index('clav_'+SKIN[i][-1]);WB[j]+=WB[i]*.6;WB[i]*=.4
+for i in arms:j=SKIN.index('clav_'+SKIN[i][-1]);WB[j]+=WB[i];WB[i]=0   # at most four bones compete at the armhole: a fifth would be cut off vertex by vertex, and the edge would step
+WB[SKIN.index('chest')]+=WB[SKIN.index('neck')];WB[SKIN.index('neck')]=0
 WB=spread(WB,BIB_,60);ps=verts(SUIT);near=[kb.find_n(q,4) for q in ps];dn=np.array([q[0][2] for q in near]);bl=sstep(.050,.0,trim(ps-D))*sstep(.060,.020,dn)*sstep(.97,.6,sum(WS[i] for i in arms if SKIN[i][:4]!='shj_'))
 WN=np.array([np.average(WB[:,[q[1] for q in ns]],axis=1,weights=[1/(q[2]**2+1e-7) for q in ns]) for ns in near]).T;WS=prune(spread(WS*(1-bl)+WN*bl,SUIT,2));WB=prune(WB);print('rim follows bib',(bl>.5).sum())
 for h,l,f,rule,slot in PARTS:
