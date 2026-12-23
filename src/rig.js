@@ -9,16 +9,16 @@ const lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a, b) => Math.min(b, Math
 class Spring { constructor(x, w, z = 1) { Object.assign(this, { x, w, z, v: 0 }); } to(t, dt, a = 0) { const n = Math.ceil(dt * 90), h = dt / n; for (let i = 0; i < n; i++) { this.v += ((t - this.x) * this.w * this.w - 2 * this.z * this.w * this.v + a) * h; this.x += this.v * h; } return this.x; } }
 const POLE = 1.075, TUCK = { hand: [.086, .411, .110], elbow: [.15, -1.046, .70], pit: [.160, .021, .180] };   // the tuck in the chest's frame: wrists under the chin, elbows low, shafts under the chest and out past the thighs
 /** Closest points of the pole h + d t (0..L) and the segment a-b: writes them to p and k, returns t. Runs thousands of times a frame, so it allocates nothing. */
-function segs(h, d, L, a, b, p, k) {
+export function segs(h, d, L, a, b, p, k) {
   const ex = b.x - a.x, ey = b.y - a.y, ez = b.z - a.z, wx = h.x - a.x, wy = h.y - a.y, wz = h.z - a.z, E = ex * ex + ey * ey + ez * ez, f = ex * wx + ey * wy + ez * wz, c = d.x * wx + d.y * wy + d.z * wz, g = d.x * ex + d.y * ey + d.z * ez, D = E - g * g;
   let t = D > 1e-6 ? clamp((g * f - c * E) / D, 0, L) : 0; t = clamp(g * clamp((g * t + f) / E, 0, 1) - c, 0, L); const s = clamp((g * t + f) / E, 0, 1);
   p.set(h.x + d.x * t, h.y + d.y * t, h.z + d.z * t); k.set(a.x + ex * s, a.y + ey * s, a.z + ez * s); return t;
 }
 const P_ = v(), K_ = v();
 // Downhill poles are bent to wrap the hips: how far the shaft bows off its axis, t metres below the fist, and the same curve as four straight pieces for collisions. blender/skier.py models it.
-const sst = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, bow = t => .13 * sst(.05, .42, t) * (1 - sst(.50, 1.06, t)), NODE = [0, .20, .40, .68, POLE], BIT = NODE.slice(1).map(() => ({ o: v(), d: v(), L: 0 }));
+export const sst = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, bow = t => .13 * sst(.05, .42, t) * (1 - sst(.50, 1.06, t)), NODE = [0, .20, .40, .68, POLE], BIT = NODE.slice(1).map(() => ({ o: v(), d: v(), L: 0 }));
 function bend(h, d, o) { for (let i = 0; i < 4; i++) { const a = NODE[i], b = NODE[i + 1], q = BIT[i]; q.o.copy(h).addScaledVector(d, a).addScaledVector(o, bow(a)); q.d.copy(d).multiplyScalar(b - a).addScaledVector(o, bow(b) - bow(a)); q.L = q.d.length(); q.d.divideScalar(q.L); } return BIT; }
-const O_ = v(), across = (d, out) => O_.copy(out).addScaledVector(d, -out.dot(d)).normalize();
+const O_ = v(); export const across = (d, out) => O_.copy(out).addScaledVector(d, -out.dot(d)).normalize();
 export class Rig {
   constructor(root) {
     this.root = root; root.updateMatrixWorld(true); const inv = root.matrixWorld.clone().invert(); this.b = {};

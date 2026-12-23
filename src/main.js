@@ -50,7 +50,7 @@ addEventListener('keyup', e => { if (map[e.code]) keys[map[e.code]] = false; });
 const input = () => ({ steer: (keys.r ? 1 : 0) - (keys.l ? 1 : 0), tuck: keys.t, brake: keys.b && !keys.j, jump: keys.j, push: keys.t, flip: keys.b ? 1 : keys.t ? -1 : 0, grab: keys.g });
 
 // ---------- frame ----------
-let V3, up, fwd, camP, camL, fov = 60, camRoll = 0, acc = 0, clock = 0, shake = 0, body3;
+let V3, up, fwd, camP, camL, fov = 60, camRoll = 0, acc = 0, clock = 0, shake = 0, wipe = 0, body3;
 function events() {
   for (const { type, v } of sim.events) {
     if (type === 'gate' || type === 'miss') {
@@ -58,7 +58,7 @@ function events() {
       if (best && best.s[v] !== undefined) { const d = +(sim.time - best.s[v]).toFixed(2); $('#delta').textContent = (d < 0 ? '\u2212' : '+') + Math.abs(d).toFixed(2); $('#delta').className = d > 0 ? 'slow' : d < 0 ? 'fast' : ''; }
     } else if (type === 'land') { if (v.vn > 2.5) { audio.hit(110, .35, .9, 'lowpass'); audio.hit(1800, .3, .3); shake = Math.min(1, v.vn / 9); for (let i = 0; i < 60; i++) snow(1.4, .30); } if (v.name) say(`${v.name}, +${v.points.toLocaleString('en')}`); else if (v.t > .9) say(`${v.t.toFixed(1)} seconds of air`); }
     else if (type === 'crash') { audio.hit(160, .7, 1.2, 'lowpass'); audio.hit(1200, .8, .5); shake = 1; say('Fall', 'bad'); for (let i = 0; i < 160; i++) snow(2.2, .4); }
-    else if (type === 'up') camSnap = me.snap = true;
+    else if (type === 'up') { camSnap = me.snap = true; endTrack(me); }
     else if (type === 'finish') finish(v);
   }
   sim.events.length = 0;
@@ -66,7 +66,7 @@ function events() {
 // ---------- the second player ----------
 function palEvents() {
   const s = pal.sim; for (const { type, v } of s.events) {
-    pal.seen(type); if (type === 'crash') { say('Claude fell', 'pal'); for (let i = 0; i < 120; i++) snow(2.2, .4, s); } else if (type === 'land' && v.vn > 2.5) { for (let i = 0; i < 40; i++) snow(1.4, .3, s); if (v.name) say(`Claude: ${v.name}, +${v.points.toLocaleString('en')}`, 'pal'); } else if (type === 'up') them.snap = true; else if (type === 'finish') duel();
+    pal.seen(type); if (type === 'crash') { say('Claude fell', 'pal'); for (let i = 0; i < 120; i++) snow(2.2, .4, s); } else if (type === 'land' && v.vn > 2.5) { for (let i = 0; i < 40; i++) snow(1.4, .3, s); if (v.name) say(`Claude: ${v.name}, +${v.points.toLocaleString('en')}`, 'pal'); } else if (type === 'up') { them.snap = true; endTrack(them); } else if (type === 'finish') duel();
   } s.events.length = 0;
 }
 function duel() {
@@ -91,11 +91,12 @@ function spray(dt, sim = me.sim) {
     S.puff(sim.x + c * o + s * l, sim.y + .04, sim.z - s * o + c * l, sim.vx * f + c * out + R(), .4 + Math.random() * (.8 + v * .058) * k, sim.vz * f - s * out + R(), .05 + Math.random() * .27, .30 + .45 * Math.random(), .30 + Math.random() * .75); }
 }
 const NIL = { x: 0, z: 0, rx: 0, rz: 0, w: 1e-6, up: -9 };
+function endTrack({ track: t }) { for (const i of [0, 1]) { const p = t[i]; if (p) S.track(p, { ...p, x: p.x - p.rz * .7, z: p.z + p.rx * .7, w: .02 }); t[i] = null; } }   // where the body stopped, the trough closes
 function trackSkis(who = me) {
   const { sim, track: prevTrack } = who;
   const c = Math.cos(sim.yaw), s = Math.sin(sim.yaw); const w = .036 + Math.abs(Math.sin(sim.skid)) * .42 + sim.brake * .5 + Math.abs(sim.edge) * .02 + (sim.state === 'crash' ? .5 : 0), one = clamp((w - .10) / .08, 0, 1);   // sideways skis sweep one shared band, not two
   for (const i of [0, 1]) { const o = (i ? -.155 : .155) * (1 - one); if (i && one === 1 || sim.air || sim.state === 'ready') { if (prevTrack[i]) S.track(NIL, { ...NIL }, i + (who === me ? 0 : 2)); prevTrack[i] = null; continue; }
-    const d = Math.atan2(sim.vx, sim.vz), e = { x: sim.x + c * o - s * .3, z: sim.z - s * o - c * .3, rx: Math.cos(d), rz: -Math.sin(d), w: Math.min(.6, w), up: .008 + .035 * one }, p = prevTrack[i];
+    const d = Math.atan2(sim.vx, sim.vz), e = { x: sim.x + c * o - s * .3, z: sim.z - s * o - c * .3, rx: Math.cos(d), rz: -Math.sin(d), w: Math.min(.6, w, (prevTrack[i]?.w ?? .036) + .09), up: .008 + .035 * one }, p = prevTrack[i];
     if (!p) prevTrack[i] = e; else if (Math.hypot(e.x - p.x, e.z - p.z) > .3) { S.track(p, e); prevTrack[i] = e; }
     const l = prevTrack[i]; S.track(l, { ...e, x: e.x + s * .42, z: e.z + c * .42, w: e.w * .72 }, i + (who === me ? 0 : 2)); }   // the newest stretch is redrawn each frame, right up to the boots
 }
@@ -117,6 +118,7 @@ function camera(dt) {
   if (view === 1 && mode === 'play' && sim.state !== 'crash' && sim.state !== 'done') camP.copy(want);   // the goggles stay on the head
   camSnap = false; camRoll += ((calm.matches ? 0 : r) - camRoll) * (1 - Math.exp(-7 * dt)); fov += (f - fov) * (1 - Math.exp(-4 * dt)); c.position.copy(camP); c.position.y = Math.max(c.position.y, W.height(camP.x, camP.z) + .45); if (!calm.matches) { const j = shake * .10 + Math.max(0, v - 18) * .0007; c.position.x += R() * j; c.position.y += R() * j; }
   c.up.set(0, 1, 0); c.lookAt(camL); c.rotateZ(camRoll); if (Math.abs(c.fov - fov) > .02) { c.fov = fov; c.updateProjectionMatrix(); }
+  wipe = sim.state === 'crash' && mode === 'play' ? W.sstep(1.95, 2.36, sim.crashT) : Math.max(0, wipe - dt * 1.7); S.grade.uniforms.uW.value = wipe;   // a cloud of powder covers the jump from lying down to being back on skis
   S.grade.uniforms.uB.value = calm.matches || mode !== 'play' ? 0 : clamp((v - 14) * .0035, 0, .055);
 }
 let shown = -1, bend = 0;

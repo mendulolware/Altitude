@@ -309,10 +309,12 @@ vec3 bn=abs(vBN);vec2 fu=bn.x>bn.y&&bn.x>bn.z?vB.zy:bn.y>bn.z?vB.xz:vB.xy;vec3 f
 
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) }));
   composer.addPass(new RenderPass(scene, cam)); composer.addPass(new DepthLight(cam)); const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .10, .55, 1.7); composer.addPass(bloom);
-  const grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uB: { value: 0 }, uC: { value: new THREE.Vector2(.5, .5) }, uT: { value: 0 } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `varying vec2 v;uniform sampler2D tDiffuse;uniform float uB,uT;uniform vec2 uC;
+  const grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uB: { value: 0 }, uC: { value: new THREE.Vector2(.5, .5) }, uT: { value: 0 }, uW: { value: 0 } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `varying vec2 v;uniform sampler2D tDiffuse;uniform float uB,uT,uW;uniform vec2 uC;
 float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
 void main(){vec2 d=v-uC;float r=length(d*vec2(1.5,1.));vec3 c=vec3(0.);float k=uB*smoothstep(.28,1.05,r);float j=h(gl_FragCoord.xy+uT);if(k<.002)c=texture2D(tDiffuse,v).rgb;else{for(int i=0;i<10;i++)c+=min(texture2D(tDiffuse,v-d*k*(float(i)+j)/10.).rgb,vec3(6.));c/=10.;}
- float l=dot(c,vec3(.3,.6,.1));c=mix(vec3(l),c,1.14);c=.55*pow(max(c,0.)/.55,vec3(1.22));c*=mix(vec3(.96,.99,1.05),vec3(1.03,1.,.96),smoothstep(.1,.9,l));vec2 q=v-.5;c*=1.-.50*dot(q,q)*1.35;c*=1.+(h(gl_FragCoord.xy*.7+uT*61.)-.5)*.035;gl_FragColor=vec4(c,1.);}` });
+ float l=dot(c,vec3(.3,.6,.1));c=mix(vec3(l),c,1.14);c=.55*pow(max(c,0.)/.55,vec3(1.22));c*=mix(vec3(.96,.99,1.05),vec3(1.03,1.,.96),smoothstep(.1,.9,l));vec2 q=v-.5;c*=1.-.50*dot(q,q)*1.35;if(uW>0.){vec2 w=v*vec2(3.2,2.)+vec2(uT*.5,-uT*.9);float n=vn(w)*.5+vn(w*2.3+7.)*.28+vn(w*5.1+3.)*.15+vn(w*11.)*.07;c=mix(c,mix(vec3(.60,.68,.80),vec3(.86,.90,.95),n),smoothstep(0.,.45,uW*1.5-.75*n-.30*v.y));}   // powder over the lens
+ c*=1.+(h(gl_FragCoord.xy*.7+uT*61.)-.5)*.035;gl_FragColor=vec4(c,1.);}` });
   composer.addPass(grade); composer.addPass(new OutputPass()); composer.addPass(new FXAAPass()); let pr_ = Math.min(devicePixelRatio, 1.5);
   function resize(q = pr_) { pr_ = q; const w = innerWidth, h = innerHeight; renderer.setPixelRatio(q); renderer.setSize(w, h, false); composer.setPixelRatio(q); composer.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); pm.uniforms.uH.value = h * q / (2 * Math.tan(cam.fov * Math.PI / 360)); }
   resize(); addEventListener('resize', () => resize());
