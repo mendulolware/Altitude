@@ -28,7 +28,7 @@ def prof(P,zs,a,b,y0,p):
     k=((np.abs(P[:,0])/A)**q+(np.abs(y)/B)**q)**(1/q);return smax((k-1)*np.minimum(A,B),np.maximum(zs[0]-P[:,2],P[:,2]-zs[-1]),.03)
 #            crotch hips  iliac  waist  ribs   chest  armpit upper  neck
 TZ=np.array([.875, .945, 1.045, 1.125, 1.215, 1.320, 1.400, 1.470, 1.520])+U
-TA=np.array([.112, .155, .152,  .142,  .152,  .170,  .172,  .128,  .062])
+TA=np.array([.110, .147, .148,  .142,  .152,  .170,  .172,  .128,  .062])
 TB=np.array([.070, .104, .104,  .098,  .110,  .121,  .112,  .086,  .062])
 TY=np.array([.018, .014, .002,  -.004, .000,  .004,  .010,  .016,  .016])
 TP=np.array([2.0,  2.2,  2.3,   2.3,   2.3,   2.35,  2.3,   2.1,   2.0])
@@ -43,9 +43,9 @@ def torso(P):
     d=smin(d,mus(A,(.030,.036,1.530+U),(.172,.026,1.476+U),.034,.044,.036,.40),.030)                # neck to shoulder
     d=smin(d,ell(A,(.110,.070,1.375+U),(.066,.040,.082)),.030)                                      # shoulder blade
     d=smin(d,cone(P,(0,.018,1.48+U),(0,.002,1.60+U),.056,.054),.030)                                 # neck
-    d=smin(d,ell(A,(.074,.066,.955+U),(.088,.076,.092)),.045)                                       # glutes
+    d=smin(d,ell(A,(.070,.062,.958+U),(.076,.070,.086)),.040)                                       # glutes
     pl=box(P,(0,.094,1.290+U),(.078,.030,.165),.029);d=smin(d,pl,.034)                                # spine protector under the suit
-    d=smin(d,ell(P,(0,.070,.965+U),(.085,.076,.075)),.030)                                            # the suit spans the seat
+    d=smin(d,ell(P,(0,.052,.970+U),(.070,.070,.070)),.030)                                            # the suit spans the seat
     d=d+.0014*seam_(P[:,0],.012)*(P[:,1]<-.03)*sstep(1.30,1.34,z)*sstep(1.43,1.38,z)                  # breastbone
     return d
 def seam_(x,w):return np.exp(-(x/w)**2)
@@ -68,7 +68,7 @@ def leg(P):
     d=smin(d,mus(A,k+S*.04+b*.022-o*.022,k+S*.66+b*.012-o*.010,.030,.054,.026,.45),.022);return smin(d,mus(A,k+S*.10+o*.018-b*.012,k+S*.80+o*.006-b*.008,.026,.036,.024,.35),.02)
 def suit(P):
     """Skin plus the suit's few millimetres; the crotch, the armpits and the seat blend like stretched fabric."""
-    A=absx(P);z=P[:,2]-U;P=P.copy();P[:,0]=np.sqrt(A[:,0]**2+(.034*sstep(.79,.87,z)*sstep(1.08,.98,z)*sstep(-.03,.04,P[:,1]))**2)   # stretch cloth bridges the seat instead of following it
+    A=absx(P);z=P[:,2]-U;P=P.copy();P[:,0]=np.sqrt(A[:,0]**2+(.016*sstep(.79,.87,z)*sstep(1.08,.98,z)*sstep(-.03,.04,P[:,1]))**2)   # stretch cloth bridges the seat instead of following it
     t=torso(P);a=arm(P);d=smin(t,a,.040);l=leg(P);w=.045*sstep(.80,.98,P[:,2]-U)+.012;h=np.clip(.5+.5*(l-d)/w,0,1);d=l*(1-h)+d*h-w*h*(1-h);return d-.0035
 if __name__=='__main__':
     s=reset();o=sdf_mesh('b',suit,(-.62,-.45,.22),(.62,.30,1.72),.005,reach=.09);put=verts(o)

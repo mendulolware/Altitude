@@ -35,7 +35,9 @@ def suit_det(P,d):
     o+=fl(v,P[:,2],th&(u>0))+fl(v2,P[:,2],sh&(u2>0))+fl(v,P[:,2],th&(u<0)&(t>.15))
     o+=fl(raglan(A),A[:,1],(z>1.345)&(A[:,0]>.045)&(A[:,0]<.215));ta,ua,va=bend(P,s,e,OUT);tf,uf,vf=bend(P,e,w,OUT);o+=fl(va,ta*.27,armz&(ta<1)&(ua<0))
     o+=fl((t-.80)*.445+.35*np.abs(u),u,th&(v*0+1>0)&(A[:,1]<(h+(k-h)*np.clip(t,0,1)[:,None])[:,1]))
+    rear=(P[:,1]>np.minimum(.025,h[1]+(k-h)[1]*np.clip(t,0,1)+.012))&~armz;o+=fl(yoke(A),A[:,2],rear&(z>.66)&(z<1.10))+fl(P[:,0],P[:,2],rear&(z>.86)&(z<1.10))
     o+=zipper(P[:,0],P[:,2],(P[:,1]<-.03)&(z>.98)&(z<1.5));return o
+def yoke(A):z=A[:,2]-U;return A[:,0]-np.interp(z,[.66,.76,.86,.95,1.02,1.10],[.180,.146,.114,.078,.050,.030])      # seat panel: waist to outer hamstring
 def raglan(A):a=V(.052,1.500+U);b=V(.168,1.330+U);d=b-a;d/=np.linalg.norm(d);return (A[:,0]-a[0])*d[1]-(A[:,2]-a[1])*d[0]
 def trim(P):
     """Where the bib ends: hem, neck, armholes. Positive is outside."""
@@ -185,6 +187,7 @@ def c_suit(P):
     A=absx(P);z=P[:,2]-U;h,k,a=J['hip'],J['kn'],J['an'];s,e,w=J['sh'],J['el'],J['wr'];c,r,m=flat(P,NIGHT,.70);sg=np.where(P[:,0]>0,1,-1);armz=(A[:,0]>.21)&(z>1.08);lg=(z<.96)&~armz
     t,u,v=bend(P,h,k,OUT);t2,u2,v2=bend(P,k,a,OUT);ta,ua,va=bend(P,s,e,OUT);tf,uf,vf=bend(P,e,w,OUT)
     q=np.where(t<1,t*.52,.52+np.clip(t2,0,1)*.6)*lg;sm=smoke(P,q,500)*lg;fa=np.where(A[:,1]<.02,np.clip(tf,0,1),0)*armz;sm=np.maximum(sm,smoke(P,fa*.74,520)*armz);c=mix(c,ICE,sm);r=r+.10*sm
+    yk=yoke(A);rear=(P[:,1]>np.minimum(.025,h[1]+(k-h)[1]*np.clip(t,0,1)+.012))&~armz&(z<1.10);c=mix(c,NIGHT*.45+ICE*.42,aa(-yk)*rear*sstep(.68,.82,z)*.75);c=mix(c,YEL,aa(np.abs(yk-.0062)-.0017)*rear*(z>.66))
     # yellow piping down the outside, broken where the knee panel starts
     vv=np.where(t<1,v,v2);uu=np.where(t<1,u,u2);pipe=aa(np.abs(vv-.013)-.0052)*lg*(uu>0)*(z<1.0);c=mix(c,YEL,pipe);c=mix(c,INK,aa(np.abs(vv-.0215)-.0016)*lg*(uu>0))
     rg=raglan(A);c=mix(c,YEL,aa(np.abs(rg-.009)-.0045)*(z>1.345)*(z<1.462)*(A[:,0]>.045)*(A[:,0]<.215))
