@@ -24,17 +24,25 @@ export class Audio {
   water(s, t) {
     if (!this.c) return; const now = this.c.currentTime, W = s.wave, set = (p, x, k = .08) => p.setTargetAtTime(x, now, k), near = Math.exp(-Math.max(0, s.z - W.zb) / 9) * W.life, tube = s.inTube ? 1 : 0, wet = s.air || s.state === 'ready' ? 0 : 1, under = s.state === 'crash' ? 1 : 0, v = Math.min(1, s.rel / 14);
     // big: 0 at the 3.1 m start, 1 at 5 m; the roar and the rumble grow with it.
-    const big = Math.min(1, Math.max(0, (W.H - 3.1) / 1.9));
-    set(this.gust.g.gain, (.03 + .07 * W.life + .34 * near * (.6 + .4 * W.hol)) * (1 - .75 * under) * (.8 + .4 * big)); set(this.gust.F.frequency, 620 + 260 * Math.sin(t * .7) * near + 380 * tube); set(this.gust.F.Q, .5 + 2.2 * tube, .2); set(this.glide.g.gain, .05 + .09 * W.life + .50 * near * (.7 + .6 * big) + .35 * under + .15 * tube); set(this.glide.F.frequency, 170 + 150 * near - 80 * under);
-    set(this.wind.g.gain, (.03 + .10 * v * v) * (1 - .8 * tube) * (1 - under)); set(this.wind.F.frequency, 340 + 420 * v); set(this.carve.g.gain, wet * (1 - under) * v * (.04 + Math.min(.24, Math.abs(s.lat) * .010) + .12 * s.brake)); set(this.carve.F.frequency, 3000 + 1800 * Math.abs(s.edge));
+    const big = Math.min(1.6, Math.max(0, (W.H - 3.1) / 1.9)), cl = Math.exp(-Math.max(0, s.z - W.zb) / 5) * W.life, wasTube = this._tube; this._tube = tube;
+    set(this.gust.g.gain, (.03 + .07 * W.life + .34 * near * (.6 + .4 * W.hol)) * (1 - .75 * under) * (1 + 2.2 * big)); set(this.gust.F.frequency, 620 + 260 * Math.sin(t * .7) * near + 380 * tube); set(this.gust.F.Q, .5 + 2.2 * tube, .3); set(this.glide.g.gain, .05 + .09 * W.life + .50 * near * (1 + 2.2 * big) + .35 * under + .15 * tube); set(this.glide.F.frequency, 170 + 150 * near - 80 * under);
+    set(this.wind.g.gain, (.03 + .10 * v * v) * (1 - .5 * tube) * (1 - under), .3); set(this.wind.F.frequency, 340 + 420 * v);
+    if (wasTube && !tube && !under) this.whoosh(); set(this.carve.g.gain, wet * (1 - under) * v * (.04 + Math.min(.24, Math.abs(s.lat) * .010) + .12 * s.brake)); set(this.carve.F.frequency, 3000 + 1800 * Math.abs(s.edge));
     // Heavier with size: a sub rumble under the roar; the roar sits lower and darker when the rider is far from the curl (distance).
     set(this.sub.g.gain, W.life * (.06 + .36 * big) * (1 - .5 * under) + .36 * big * near); set(this.sub.F.frequency, 50 + 25 * big);
-    set(this.roar.g.gain, near * (.05 + .16 * big) * (1 - .75 * under) + .02 * big * W.life); set(this.roar.F.frequency, 380 + 260 * near);
-    set(this.echo.gain, .06 * big + .35 * tube * (1 - under) + .05 * W.hol);
+    set(this.roar.g.gain, cl * (.05 + .16 * big) * (1 - .75 * under) + .02 * big * W.life); set(this.roar.F.frequency, 380 + 700 * cl);
+    set(this.echo.gain, .06 * big + .35 * tube * (1 - under) + .05 * W.hol, .3);
     // Spray and rail grit: texture that rises with speed and hard carving, without a constant hiss.
     set(this.spray.g.gain, wet * (1 - under) * (.015 + .045 * v * v) * (.4 + .6 * big) * (1 - .5 * tube)); set(this.spray.F.frequency, 5200 + 1600 * near);
     const grit = wet * (1 - under) * v * Math.min(1, .2 + Math.abs(s.edge) * .8 + .5 * s.brake) * .07;
     set(this.grit.g.gain, grit); set(this.grit.F.frequency, 1100 + 900 * Math.abs(s.edge)); set(this.lfoD.gain, grit * .5); set(this.lfo.frequency, 18 + 22 * v);
+  }
+  /** The rider leaves the barrel: a short air rush whose pitch sweeps up. */
+  whoosh() {
+    if (!this.c) return; const c = this.c, t = c.currentTime, s = c.createBufferSource(), F = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.buf; F.type = 'bandpass'; F.Q.value = 1.2; F.frequency.setValueAtTime(400, t); F.frequency.exponentialRampToValueAtTime(2200, t + .6);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.3, t + .05); g.gain.exponentialRampToValueAtTime(.001, t + .8);
+    s.connect(F).connect(g).connect(this.out); s.onended = () => { s.disconnect(); F.disconnect(); g.disconnect(); }; s.start(t, Math.random() * 2, .9);
   }
   hit(f, dur, vol, type = 'bandpass') { if (!this.c) return; const c = this.c, s = c.createBufferSource(), F = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.buf; F.type = type; F.frequency.value = f; F.Q.value = 1.4; g.gain.setValueAtTime(vol, c.currentTime); g.gain.exponentialRampToValueAtTime(.001, c.currentTime + dur); s.connect(F).connect(g).connect(this.out); s.onended = () => { s.disconnect(); F.disconnect(); g.disconnect(); }; s.start(0, Math.random() * 2, dur); }
   tone(f, dur, vol) { if (!this.c) return; const c = this.c, o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(vol, c.currentTime); g.gain.exponentialRampToValueAtTime(.001, c.currentTime + dur); o.connect(g).connect(this.out); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(); o.stop(c.currentTime + dur); }
@@ -47,14 +55,14 @@ export class Audio {
   /** A buoy passed. Right: a warm bell with inharmonic partials. Wrong: a dull hollow thud with a falling pitch. */
   buoy(ok) {
     if (!this.c) return;
-    if (ok) { this.strike(520, [[1, 1, .7], [2.02, .45, .45], [2.76, .3, .35], [4.07, .12, .2]], .22); return; }
+    if (ok) { this.strike(740, [[1, 1, .7], [2.02, .45, .45], [2.76, .3, .35], [4.07, .12, .2]], .34); return; }
     const c = this.c, t = c.currentTime, o = c.createOscillator(), e = c.createGain(); o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(48, t + .35); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(.5, t + .01); e.gain.exponentialRampToValueAtTime(.001, t + .45); o.connect(e).connect(this.out); o.onended = () => { o.disconnect(); e.disconnect(); }; o.start(t); o.stop(t + .46);
     this.hit(200, .2, .25, 'lowpass');
   }
   /** Once a second in the last 10 s (left = seconds left). Higher, shorter and louder as time runs out. */
   clock(left) {
     if (!this.c) return; const u = 1 - Math.min(10, Math.max(0, left)) / 10;
-    this.strike(1000 + 500 * u, [[1, 1, .05 - .02 * u], [2.4, .3, .02]], .1 + .12 * u);
+    this.strike(1300 + 500 * u, [[1, 1, .05 - .02 * u], [2.4, .3, .02]], .14 + .14 * u);
   }
   /** The ride is over. A falling pair; a brighter rising arpeggio if it is a new best. */
   over(best) {

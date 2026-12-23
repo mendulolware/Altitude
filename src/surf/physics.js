@@ -15,7 +15,7 @@ export class Surf {
   start() { if (this.state === 'ready') this.state = 'run'; }
   get time() { return this.t; }
   emit(type, v) { this.events.push({ type, v }); }
-  score(name, pts) { this.moves++; const p = Math.round(pts * this.combo / 10) * 10, add = Math.min(3, .004 * pts) * clamp(1 - this.dist / 1200, .3, 1); if (!this.wave.ending) this.left += add; this.style += p; if (!/barrel/.test(name) && !(this.bestMove?.points > p)) this.bestMove = { name, points: p }; this.emit('move', { name, points: p, combo: this.combo, add }); this.combo = Math.min(4, this.combo + .5); this.comboT = 5; }
+  score(name, pts) { this.moves++; const p = Math.round(pts * this.combo / 10) * 10, add = Math.min(4, .006 * pts) * clamp(1 - this.dist / 2400, .15, 1); if (!this.wave.ending) this.left += add; this.style += p; if (!/barrel/.test(name) && !(this.bestMove?.points > p)) this.bestMove = { name, points: p }; this.emit('move', { name, points: p, combo: this.combo, add }); this.combo = Math.min(4, this.combo + .5); this.comboT = 5; }
   crash(why = 'Wipeout') { if (this.state !== 'run') return; if (this.inTube) this.leaveTube(false); this.state = 'crash'; this.crashT = 0; this.falls++; this.air = false; this.charge = 0; this.combo = 1; this.turn = null; this.flipV = this.grab = 0; this.emit('crash', why); }
   leaveTube(clean) { this.inTube = false; if (clean && this.tubeT > .5) { this.tubes++; this.tubeBest = Math.max(this.tubeBest, this.tubeT); this.score(`${this.tubeT.toFixed(1)} s barrel`, 500 * this.tubeT * (1 + this.tubeT * .35)); } this.tubeT = 0; }
   /** Held under, then picked up on the face ahead of the curl. */
@@ -26,7 +26,7 @@ export class Surf {
   step(inp) {
     const dt = DT, W = this.wave; if (this.state === 'ready') { this.settle(); return; } W.step(dt); if (this.state === 'done' && this.speed < .3) { this.y = W.height(this.x, this.z); return; }
     if (this.state === 'run') { this.t += dt; if ((this.comboT -= dt) < 0) this.combo = 1; }
-    if (this.state === 'run' || this.state === 'crash') this.clock(dt);
+    if (this.state === 'run' || this.state === 'crash') this.clock(this.state === 'crash' ? dt / 2 : dt);
     if (this.state === 'crash') return this.tumble(dt);
     const done = this.state === 'done', steer = done ? 0 : clamp(inp.steer || 0, -1, 1), s = this.z - W.zb, n = W.normal(this.x, this.z, this.n), size = W.size(s), up = clamp(this.y / size, 0, 1.2); this.high = up;
     this.brake += ((!done && inp.brake ? 1 : 0) - this.brake) * 7 * dt; this.tuck += ((this.inTube || inp.grab && !this.air ? 1 : 0) - this.tuck) * 6 * dt; this.pump += ((!done && inp.tuck && !this.air ? 1 : 0) - this.pump) * 6 * dt;
@@ -72,7 +72,7 @@ export class Surf {
   }
   /** Buoys the rider has ridden past: a hit or a miss when riding, silently skipped when wiped out or respawned. */
   passBuoys(scored) {
-    while (this.nb.z <= this.z) { const b = this.nb; if (scored) { const ok = (this.x > b.x) === b.over, add = ok ? 5 * clamp(1 - this.dist / 1200, .3, 1) : -2; ok ? this.hits++ : this.miss++; if (!this.wave.ending) this.left += add; this.emit('buoy', { i: b.i, ok, add }); } this.next = b.i + 1; this.nb = this.wave.buoy(this.next); }
+    while (this.nb.z <= this.z) { const b = this.nb; if (scored) { const ok = (this.x > b.x) === b.over, add = ok ? 8 * clamp(1 - this.dist / 2400, .15, 1) : -2; ok ? this.hits++ : this.miss++; if (!this.wave.ending) this.left += add; this.emit('buoy', { i: b.i, ok, add }); } this.next = b.i + 1; this.nb = this.wave.buoy(this.next); }
   }
   settle() { const W = this.wave, h = W.height(this.x, this.z); this.y = h; this.cy = h + this.leg; W.normal(this.x, this.z, this.n); this.speed = 0; }
   /** Off the lip: the legs throw the rider back over the face, not out behind the wave. */
@@ -90,9 +90,11 @@ export class Surf {
     if (!T) { if (Math.abs(w) > 1.1) this.turn = { d: Math.sign(w), a: dy, v: this.rel, n: 1, top: up, low: up, s, rest: 0 }; return; } T.rest = 0; T.a += dy; T.v += this.rel; T.n++; T.top = Math.max(T.top, up); T.low = Math.min(T.low, up); T.s = Math.max(T.s, s);
   }
 }
+/** Seconds until the rider comes down on the face below, from the height and climb now. */
+function landIn(p) { const d = Math.max(0, p.y - p.wave.height(p.x, p.z)); return (p.vy + Math.sqrt(p.vy * p.vy + 19.62 * d)) / 9.81; }
 /** Rides by itself: a turn off the bottom, a turn off the top, now and then an air, and into every barrel. */
 export function surfer(p) {
-  const W = p.wave, s = p.z - W.zb, tube = W.hol > .30 && !(W.hol < .8 && W.hollowing < 0), w = p.x + p.vx * .16, m = p.brain ||= { up: false, n: 0 }; if (p.air) return m.fly ? { jump: p.airT < (m.fly === 2 ? .84 : .96), flip: m.fly === 2 ? 1 : 0, steer: m.fly === 1 ? 1 : 0 } : {};
+  const W = p.wave, s = p.z - W.zb, tube = W.hol > .30 && !(W.hol < .8 && W.hollowing < 0), w = p.x + p.vx * .16, m = p.brain ||= { up: false, n: 0 }; if (p.air) { if (m.fly === 2 && p.airT < .1 && landIn(p) < 1.1) m.fly = 0; const T = landIn(p); return m.fly ? { jump: m.fly === 2 ? p.flip < 6.1 && (6.1 - p.flip) / 7.6 < T - .15 : p.airT < .96, flip: m.fly === 2 ? 1 : 0, steer: m.fly === 1 ? 1 : 0 } : {}; }
   const line = (x, z, k = 2.2) => { const e = p.yaw - Math.atan2(-W.flow(p.x, p.z) + (x - p.x) * k, clamp(W.peel + (z - s) * .6, 2, 13)); return clamp(wrap(e) * 2.4, -1, 1); };
   if (tube && s < 14) { m.up = false; const deep = -W.reach * .55; return { steer: s < 0 ? 0 : line(-2.0, deep, 3), tuck: s < deep - .6, brake: s > deep + 1.2 && p.vz > W.peel - 3 }; }
   if (s < 2.5) return { steer: line(-2.7, 9), tuck: true };

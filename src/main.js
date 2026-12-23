@@ -158,7 +158,7 @@ async function pick(name) {
   if (name === 'surf' && !surf) {   // the sea is built the first time somebody asks for it
     mode = body.dataset.mode = 'load'; body.dataset.sport = 'surf'; $('#loadT').textContent = 'Waiting for a set'; $('#load').style.setProperty('--p', .15); await frames2();
     try { S.sport(true); $('#load').style.setProperty('--p', .4); await frames2(); surf = await createSurf({ S, $, say, audio, setMode, calm }); }
-    catch (e) { console.error(e); S.sport(false); body.dataset.sport = from; $('#sport [value=ski]').checked = true; setMode(was); say('The wave did not load. Try again.', 'bad'); return; }
+    catch (e) { console.error(e); S.sport(false); body.dataset.sport = from; $('#sport [value=ski]').checked = true; setMode(was); say('The wave did not finish loading. Reload the page to try again.', 'bad'); return; }
   } else S.sport(name === 'surf');
   sport = body.dataset.sport = name; $(`#sport [value=${name}]`).checked = true; if (surf) { surf.home(); surf.snapCam(); } sim.reset(); me.snap = camSnap = true; S.clearTracks(); count = endT = 0; S.grade.uniforms.uW.value = S.grade.uniforms.uU.value = S.grade.uniforms.uB.value = 0; if (audio.c) audio.c.suspend(); mode = 'menu'; advance(.016, input); S.render(.016, centre(), lead()); setMode('menu');
 }

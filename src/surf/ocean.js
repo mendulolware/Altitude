@@ -5,7 +5,7 @@ import { createBurst, createFan } from './splash.js';
 export const WAVE = `
 uniform float uZb,uH,uHol,uReach,uT;uniform vec4 uR;uniform float uLife;
 float sst(float a,float b,float x){x=clamp((x-a)/(b-a),0.,1.);return x*x*(3.-2.*x);}
-float gro(float z){return 1.+.4*(1.-exp(-max(0.,z)/1800.));}
+float gro(float z){return 1.+.75*(1.-exp(-max(0.,z)/1500.));}
 float steep(float s){return s<3.?1.:exp(-pow((s-3.)/22.,1.5));}
 float size(float s){return uH*(.24+.76*steep(s*.72));}
 float wave(vec2 p){float x=p.x,s=p.y-uZb,k=steep(s),h=size(s),gw=gro(uZb),w=mix(12.5,mix(5.4,4.7,uHol),k)*gw,e=mix(1.75,mix(2.35,3.,uHol),k);
@@ -78,7 +78,7 @@ void main(){vec3 v=vP-cameraPosition;float L=length(v);vec3 d=v/L,N=normalize(vN
   const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(lp, 3)); lg.setIndex(li);
   const lip = new THREE.Mesh(lg, new THREE.ShaderMaterial({ uniforms: u, side: THREE.DoubleSide, transparent: true, vertexShader: `${WAVE}${N2}
 varying vec3 vP,vN;varying vec2 vQ;varying float vA;
-vec3 L(float b,float s){float a=clamp(-s/uReach,0.,1.25)*sqrt(2.*uH/9.81),t=a*b,v=mix(2.,4.6,uHol);float w=(n2(vec2(s*1.3+uZb*1.3,t*3.))-.5)*.35*b;float y=wave(vec2(.35,s+uZb))-.03+.5*t-4.905*t*t;float x=.35-v*t-.35*min(1.,t*4.);return vec3(x+w*.6,max(y+w*.4,wave(vec2(x,s+uZb))+.05),s);}
+vec3 L(float b,float s){float a=clamp(-s/uReach,0.,1.25)*sqrt(2.*uH/9.81),t=a*b,v=mix(2.,4.6,uHol)*gro(uZb);float w=(n2(vec2(s*1.3+uZb*1.3,t*3.))-.5)*.35*b;float y=wave(vec2(.35,s+uZb))-.03+.5*t-4.905*t*t;float x=.35-v*t-.35*min(1.,t*4.);return vec3(x+w*.6,max(y+w*.4,wave(vec2(x,s+uZb))+.05),s);}
 void main(){float s=mix(1.2,-uReach-2.2,position.z),b=position.x;vec3 p=L(b,s),e=L(b+.02,s)-L(b-.02,s),f=L(b,s-.1)-L(b,s+.1);vN=normalize(cross(f,e)+vec3(0.,1e-5,0.));vP=vec3(p.x,p.y,p.z+uZb);vQ=vec2(b,s);vA=clamp(-s/uReach,0.,1.25);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
     fragmentShader: `${WAVE}${N2}${LIGHT}
 varying vec3 vP,vN;varying vec2 vQ;varying float vA;

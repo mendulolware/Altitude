@@ -33,8 +33,8 @@ export async function createSurf({ S, $, say, audio, setMode, calm }) {
   }
   function gain(s) { if (!s) return; flash = 1.6; const e = $('#gain'); e.textContent = (s > 0 ? '+' : '\u2212') + Math.abs(s).toFixed(1) + ' s'; e.className = s > 0 ? 'fast' : 'slow'; }
   function result(v) {
-    v = Math.round(v); const nb = v > best, tubes = sim.tubes, seen = sim.hits + sim.miss; $('#stampT').textContent = m(v); $('#stampN').textContent = nb ? 'New best' : v === best ? 'Level with your best' : `${m(best - v)} short of your best`; $('#duel').hidden = true;
-    $('#res').textContent = `${seen ? `${sim.hits} of ${seen} buoys. ` : ''}${tubes ? `${tubes} ${tubes > 1 ? 'barrels' : 'barrel'}, longest ${sim.tubeBest.toFixed(1)} s. ` : ''}${sim.bestMove ? `Best move: ${sim.bestMove.name.toLowerCase()}. ` : ''}Top speed ${Math.round(sim.top * KM)} km/h${sim.falls ? `, ${sim.falls} ${sim.falls > 1 ? 'wipeouts' : 'wipeout'}` : ''}.`; if (nb) { best = v; store.set(v); showBest($); }
+    v = Math.round(v); const nb = v > best, tubes = sim.tubes, seen = sim.hits + sim.miss; $('#stampT').textContent = m(v); $('#stampN').textContent = nb ? 'New best' : v === best ? 'Level with your best' : `${m(best - v)} off your best`; $('#duel').hidden = true;
+    $('#res').textContent = `${seen ? `${sim.hits} of ${seen} buoys. ` : ''}${tubes ? `${tubes} ${tubes > 1 ? 'barrels' : 'barrel'}, longest ${sim.tubeBest.toFixed(1)} s. ` : ''}${sim.bestMove ? `Best move: ${sim.bestMove.name.toLowerCase()}. ` : ''}Top speed ${Math.round(sim.top * KM)} km/h${sim.falls ? `, ${sim.falls} ${sim.falls > 1 ? 'falls' : 'fall'}` : ''}.`; if (nb) { best = v; store.set(v); showBest($); }
   }
   let shownK = -1, shownM = '', stripT = 0; const strip = [...$('#wline svg').children];
   function hud(dt) {
