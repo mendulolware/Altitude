@@ -3,15 +3,15 @@ export class Audio {
   constructor() { this.on = true; this.surfing = false; }
   start() {
     if (this.c) { this.c.resume(); return; } const c = this.c = new (window.AudioContext || window.webkitAudioContext)(), N = c.sampleRate * 3, b = c.createBuffer(1, N, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < N; i++) d[i] = Math.random() * 2 - 1; this.buf = b;
-    this.out = c.createGain(); this.out.gain.value = this.on ? .8 : 0; const lim = c.createDynamicsCompressor(); this.out.connect(lim).connect(c.destination);
+    this.out = c.createGain(); this.out.gain.value = this.on ? .8 : 0; const lim = c.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .003; lim.release.value = .15; this.out.connect(lim).connect(c.destination);   // the one limiter, both sports: peaks stay under -3 dBFS
     this.ch = (type, f, Q, dst = this.out) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = Math.random(); const F = c.createBiquadFilter(); F.type = type; F.frequency.value = f; F.Q.value = Q; const g = c.createGain(); g.gain.value = 0; s.connect(F).connect(g).connect(dst); s.start(); return { F, g }; };
     this.wind = this.ch('bandpass', 400, .7); this.gust = this.ch('bandpass', 900, 4); this.carve = this.ch('bandpass', 3800, .8); this.glide = this.ch('lowpass', 420, .4);
   }
   /** The surf-only graph, built on the first water() call so a skiing session makes exactly the old graph. Surf sound runs through its own bus and limiter. */
   surfUp() {
-    if (this.sb) return; const c = this.c, ch = this.ch, sb = this.sb = c.createGain(), tf = this.tf = c.createBiquadFilter(), lim = c.createDynamicsCompressor(), tg = this.tg = c.createGain(), dk = this.dk = c.createGain();
-    sb.gain.value = .22; tf.type = 'lowpass'; tf.frequency.value = 20000; lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .002; lim.release.value = .1;
-    sb.connect(tf).connect(lim).connect(this.out); dk.connect(tg).connect(sb);   // clock ducks dk, a barrel drops tg
+    if (this.sb) return; const c = this.c, ch = this.ch, sb = this.sb = c.createGain(), tf = this.tf = c.createBiquadFilter(), tg = this.tg = c.createGain(), dk = this.dk = c.createGain();
+    sb.gain.value = .5; tf.type = 'lowpass'; tf.frequency.value = 20000;
+    sb.connect(tf).connect(this.out); dk.connect(tg).connect(sb);   // clock ducks dk, a barrel drops tg
     this.sv = { wind: ch('bandpass', 400, .7, sb), gust: ch('bandpass', 900, 4, sb), carve: ch('bandpass', 3800, .8, sb), glide: ch('lowpass', 420, .4, sb), sub: ch('lowpass', 60, .6, sb), roar: ch('bandpass', 520, .9, dk), spray: ch('highpass', 5200, .6, sb), grit: ch('bandpass', 1500, 2.5, sb) };
     const V = this.sv; this.lfo = c.createOscillator(); this.lfoD = c.createGain(); this.lfo.connect(this.lfoD).connect(V.grit.g.gain); this.lfo.start();
     // Barrel echo: a short feedback delay the roar bounces through when the rider is inside the tube.
@@ -53,8 +53,8 @@ export class Audio {
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.3, t + .05); g.gain.exponentialRampToValueAtTime(.001, t + .8);
     s.connect(F).connect(g).connect(this.dest()); s.onended = () => { s.disconnect(); F.disconnect(); g.disconnect(); }; s.start(t, Math.random() * 2, .9);
   }
-  hit(f, dur, vol, type = 'bandpass') { if (!this.c) return; const c = this.c, s = c.createBufferSource(), F = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.buf; F.type = type; F.frequency.value = f; F.Q.value = 1.4; g.gain.setValueAtTime(vol, c.currentTime); g.gain.exponentialRampToValueAtTime(.001, c.currentTime + dur); s.connect(F).connect(g).connect(this.dest()); s.onended = () => { s.disconnect(); F.disconnect(); g.disconnect(); }; s.start(0, Math.random() * 2, dur); }
-  tone(f, dur, vol) { if (!this.c) return; const c = this.c, o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(vol, c.currentTime); g.gain.exponentialRampToValueAtTime(.001, c.currentTime + dur); o.connect(g).connect(this.dest()); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(); o.stop(c.currentTime + dur); }
+  hit(f, dur, vol, type = 'bandpass') { if (!this.c) return; const c = this.c, s = c.createBufferSource(), F = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.buf; F.type = type; F.frequency.value = f; F.Q.value = 1.4; g.gain.setValueAtTime(vol, c.currentTime); g.gain.exponentialRampToValueAtTime(.001, c.currentTime + dur); s.connect(F).connect(g).connect(this.dest()); s.onended = () => { s.disconnect(); F.disconnect(); g.disconnect(); }; s.start(c.currentTime, Math.random() * 2, dur); }
+  tone(f, dur, vol) { if (!this.c) return; const c = this.c, o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(vol, c.currentTime); g.gain.exponentialRampToValueAtTime(.001, c.currentTime + dur); o.connect(g).connect(this.dest()); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(c.currentTime); o.stop(c.currentTime + dur); }
   /** Struck voice: parts are [frequency ratio, level, decay seconds]. Starts `at` seconds from now and frees itself when done. */
   strike(f, parts, vol, at = 0) {
     if (!this.c) return; const c = this.c, t = c.currentTime + at, g = c.createGain(); g.connect(this.dest()); let end = 0;

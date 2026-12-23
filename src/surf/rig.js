@@ -18,13 +18,16 @@ export class SurfRig extends Rig {
     // --- board: nose just clear of the water, tail pressed down to stall, rail set into the turn
     const nose = s.pitch.to(-.055 - .16 * brake - .05 * clamp(sim.fwd * .2, -1, 1) - .10 * air, dt); const bq = this.bq = rz(roll).multiply(rx(nose + n1)); this.board = { q: bq, p: v(0, -.015 + n1, 0) };
     const on = (x, y, z) => v(x, y, z).applyQuaternion(bq).add(this.board.p), comp = clamp(sim.squash + .05 * jolt, -.1, .25);
+    const big = clamp((sim.speed - 7) / 5, 0, 1);   // faster on a bigger face: a little lower
     // --- hips: low when the turn loads up, folded right down in the tube, extending off the top
-    const fold = clamp(.17 * al + .30 * tube + .10 * brake + .17 * sim.charge + .22 * grab + .24 * air + .055 * pump * (1 + beat), 0, .36), h = s.h.to(clamp(.715 - fold - comp - .22 * land + (idle ? .02 : 0), .36, .82), dt, -jolt * 5) + breath * .4, deep = clamp((.72 - h) / .32, 0, 1);
+    const fold = clamp(.17 * al + .30 * tube + .10 * brake + .17 * sim.charge + .22 * grab + .24 * air + .055 * pump * (1 + beat), 0, .36), h = s.h.to(clamp(.715 - fold - comp - .22 * land - .03 * big + (idle ? .02 : 0), .36, .82), dt, -jolt * 5) + breath * .4, deep = clamp((.72 - h) / .32, 0, 1);
     const P = v(-.10 + .05 * deep, h, -.17 - .07 * brake - .05 * tube + .04 * pump * beat).applyQuaternion(rz(lerp(roll, lean, .85))).add(v(0, .055, 0)), face = 1.02 + lead * .30 - .22 * tube;
     const pq = rz(lean * .75).multiply(ry(face)).multiply(rx(.34 + .34 * deep)); this.put('pelvis', P, pq);
     const bend = s.bend.to(.66 + .52 * deep + .14 * al + .10 * pump * beat + .40 * land, dt, jolt * 8), chest = .66 + lead * .85 - .10 * tube;
     const cq = rz(lean * .45).multiply(ry(chest)).multiply(rx(bend + breath)); this.child('spine', 'pelvis', pq.clone().slerp(cq, .5)); this.child('chest', 'spine', cq);
-    const look = s.look.to(clamp(lead * .9 + .10 + .08 * Math.sin(T0 * .7), -1, 1.1), dt), hq = rz(lean * .12).multiply(ry(look)).multiply(rx(.10 + .12 * tube + n1)); this.child('neck', 'chest', cq.clone().slerp(hq, .5)); this.child('head', 'neck', hq);
+    // Head and eyes go to the next buoy when it is 6 to 40 m ahead: the angle from the heading, in the rider's frame, limited to a believable turn.
+    const nb = sim.nb, ahead = nb ? nb.z - sim.z : 0, ba = nb ? Math.atan2(nb.x - sim.x, Math.max(6, ahead)) - sim.yaw : 0, bY = clamp(Math.atan2(Math.sin(ba), Math.cos(ba)), -.6, .6), wB = nb && sim.state === 'run' ? sst(6, 10, ahead) * (1 - sst(34, 40, ahead)) * (1 - air) * (1 - tube) : 0;
+    const look = s.look.to(lerp(clamp(lead * .9 + .10 + .08 * Math.sin(T0 * .7), -1, 1.1), bY, wB), dt), hq = rz(lean * .12).multiply(ry(look)).multiply(rx(.10 + .12 * tube + n1)); this.child('neck', 'chest', cq.clone().slerp(hq, .5)); this.child('head', 'neck', hq);
     // --- legs: front foot angled across the stringer, back foot square on the pad, its knee tucked in and dropped to the deck in the tube
     for (const [n, sx, fz, fy] of [['R', -1, .27, .92], ['L', 1, -.58, 1.34]]) {
       const an = v(sx * this.ankle[0], this.ankle[1], this.ankle[2]), ft = this.b['foot_' + n]; ft.dq.copy(bq).multiply(rx(-Math.atan(slope(fz)))).multiply(ry(fy)); const at = on(-.02, deck(fz), fz), local = v(sx * this.sole[0], this.sole[1], this.sole[2]).applyQuaternion(ft.dq); ft.dp.copy(at).sub(local);
@@ -39,8 +42,8 @@ export class SurfRig extends Rig {
     // --- arms: low and wide, winding up with the shoulders; in the tube the front hand points the way and the back hand strokes the wall
     const mid = rz(lean * .45), turn = clamp(lead * 1.4, -1, 1), wide = 1 - .25 * deep;
     for (const [n, sx] of [['R', -1], ['L', 1]]) {
-      const F = sx < 0, A = this.arm[n]; let T = F ? v(.30 + .20 * turn, .06 - .12 * turn + .08 * pump * beat, .58) : v(.40 - .26 * turn, .14 + .16 * turn - .07 * pump * beat, -.46);
-      if (tube > .02) T.lerp(F ? v(.22, .02, .66) : v(.60, .30, -.30), tube); if (air > .02) T.lerp(F ? v(.40, .40, .50) : v(.0, .52, -.62), air * .85); if (this.fp && F) { T.y = Math.min(T.y, .10); T.z += .12; } T.z += (F ? .2 : -.2) * land; if (idle) T.set(F ? .30 : .34, F ? .10 : .12, F ? .48 : -.38); T.y *= wide;
+      const F = sx < 0, A = this.arm[n]; let T = F ? v(.30 + .20 * turn, .06 - .12 * turn + .08 * pump * beat, .58) : v(.34 - .12 * turn, .08 + .04 * turn - .07 * pump * beat, -.46);
+      if (tube > .02) T.lerp(F ? v(.22, .02, .66) : v(.60, .30, -.30), tube); if (air > .02) T.lerp(F ? v(.40, .28, .50) : v(.10, .30, -.45), air * .85); if (this.fp && F) { T.y = Math.min(T.y, .10); T.z += .12; } T.z += (F ? .2 : -.2) * land; if (idle) T.set(F ? .30 : .34, F ? .10 : .12, F ? .48 : -.38); T.y *= wide;
       T.set(A[0].to(T.x, dt, sim.lat * .8), A[1].to(T.y + breath, dt, -jolt * 9), A[2].to(T.z, dt, -sim.fwd * 1.0)); T.applyQuaternion(mid).add(P); if (!F && grab > .02) T.lerp(on(.25, .05, -.05), grab);
       const b0 = this.b['foarm_' + n], hd = this.b['hand_' + n], wr = hd.p.clone().sub(b0.p).multiplyScalar(.99).add(b0.p); this.shoulder(n, sx, T); const hint = F ? v(-.35, -.60, -.45) : v(-.40, -.45, -.10); const U = this.b['uparm_' + n].dp, was = this.elbowDir[n], e = this.limb('uparm_' + n, 'foarm_' + n, wr, T, was ? was.lerp(hint.applyQuaternion(mid).normalize(), 1 - Math.exp(-7 * dt)) : hint.applyQuaternion(mid), this.elbow[n]); hd.dp.copy(e);
       const arm = e.clone().sub(U).normalize(), out = b0.dp.clone().sub(U); this.elbowDir[n] = out.addScaledVector(arm, -out.dot(arm)).normalize();   // the elbow remembers which way it points
