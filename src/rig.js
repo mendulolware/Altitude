@@ -1,12 +1,13 @@
 // Poses the Blender skeleton from the simulation's forces: the lean is the balance angle, the legs are its suspension, and the upper body trails on springs.
 import * as THREE from 'three';
 import { gates, height, normal } from './world.js';
+import { Fall } from './fall.js';
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), q = () => new THREE.Quaternion(), X = v(1), Y = v(0, 1), Z = v(0, 0, 1);
 const basis = (d, p) => { const y = d.clone().normalize(), z = p.clone().addScaledVector(y, -p.dot(y)).normalize(); return new THREE.Matrix4().makeBasis(v().crossVectors(y, z), y, z); };
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), bell = (t, c, w) => Math.exp(-(((t - c) / w) ** 2));
 /** A damped spring: snappy but never teleports, and overshoots a little when z < 1. */
 class Spring { constructor(x, w, z = 1) { Object.assign(this, { x, w, z, v: 0 }); } to(t, dt, a = 0) { const n = Math.ceil(dt * 90), h = dt / n; for (let i = 0; i < n; i++) { this.v += ((t - this.x) * this.w * this.w - 2 * this.z * this.w * this.v + a) * h; this.x += this.v * h; } return this.x; } }
-const POLE = 1.075, TUCK = { hand: [.086, .411, .110], elbow: [.15, -1.046, .70], pit: [.270, .021, .180] };   // the tuck in the chest's frame: wrists under the chin, elbows low, shafts under the chest and out past the thighs
+const POLE = 1.075, TUCK = { hand: [.086, .411, .110], elbow: [.15, -1.046, .70], pit: [.160, .021, .180] };   // the tuck in the chest's frame: wrists under the chin, elbows low, shafts under the chest and out past the thighs
 /** Closest points of the pole h + d t (0..L) and the segment a-b: writes them to p and k, returns t. Runs thousands of times a frame, so it allocates nothing. */
 function segs(h, d, L, a, b, p, k) {
   const ex = b.x - a.x, ey = b.y - a.y, ez = b.z - a.z, wx = h.x - a.x, wy = h.y - a.y, wz = h.z - a.z, E = ex * ex + ey * ey + ez * ez, f = ex * wx + ey * wy + ez * wz, c = d.x * wx + d.y * wy + d.z * wz, g = d.x * ex + d.y * ey + d.z * ez, D = E - g * g;
@@ -14,6 +15,10 @@ function segs(h, d, L, a, b, p, k) {
   p.set(h.x + d.x * t, h.y + d.y * t, h.z + d.z * t); k.set(a.x + ex * s, a.y + ey * s, a.z + ez * s); return t;
 }
 const P_ = v(), K_ = v();
+// Downhill poles are bent to wrap the hips: how far the shaft bows off its axis, t metres below the fist, and the same curve as four straight pieces for collisions. blender/skier.py models it.
+const sst = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, bow = t => .13 * sst(.05, .42, t) * (1 - sst(.50, 1.06, t)), NODE = [0, .20, .40, .68, POLE], BIT = NODE.slice(1).map(() => ({ o: v(), d: v(), L: 0 }));
+function bend(h, d, o) { for (let i = 0; i < 4; i++) { const a = NODE[i], b = NODE[i + 1], q = BIT[i]; q.o.copy(h).addScaledVector(d, a).addScaledVector(o, bow(a)); q.d.copy(d).multiplyScalar(b - a).addScaledVector(o, bow(b) - bow(a)); q.L = q.d.length(); q.d.divideScalar(q.L); } return BIT; }
+const O_ = v(), across = (d, out) => O_.copy(out).addScaledVector(d, -out.dot(d)).normalize();
 export class Rig {
   constructor(root) {
     this.root = root; root.updateMatrixWorld(true); const inv = root.matrixWorld.clone().invert(); this.b = {};
@@ -56,9 +61,9 @@ root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.r
   clear(S, h, d, out, fd, lim) {
     const push = v(), n = v(), p = v(), k = v();
     for (let i = 0; i < 16; i++) {
-      push.set(0, 0, 0); let worst = 0;
+      push.set(0, 0, 0); let worst = 0; const B = bend(h, d, across(d, out));
       for (const [a, b, r, arm, trunk] of S) {
-        const e = segs(h, d, POLE, a, b, p, k), R = r + .022, dist = n.copy(p).sub(k).length(); if (dist >= R) continue;
+        const R = r + .022; let dist = 9, e = 0; for (let j = 0; j < 4; j++) { const q = B[j], t = segs(q.o, q.d, q.L, a, b, P_, K_), l = P_.distanceTo(K_); if (l < dist) { dist = l; e = NODE[j] + t; p.copy(P_); k.copy(K_); } } if (dist >= R) continue; n.copy(p).sub(k);
         const o = arm ? 0 : Math.min(0, n.dot(out)); if (!arm) n.addScaledVector(out, .02 + Math.max(0, r - dist) * .5 - 2 * o + (trunk || 0) * dist); n.normalize(); const pen = R - dist - o; worst = Math.max(worst, pen);   // always out on its own side
         if (e > .16) d.addScaledVector(n, pen / e * .9); else push.addScaledVector(n, pen);
       }
@@ -68,15 +73,16 @@ root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.r
     return push;
   }
   /** How deep the pole h + d t is in the solids: summed, so one deep cut never hides behind another. */
-  depth(S, h, d) { let s = 0; for (let i = 0; i < S.length; i++) { const q = S[i]; segs(h, d, POLE, q[0], q[1], P_, K_); s += Math.max(0, q[2] + .012 - P_.distanceTo(K_)); } return s; }
+  depth(S, h, d, out) { let s = 0; const B = bend(h, d, across(d, out)); for (let i = 0; i < S.length; i++) { const q = S[i]; let l = 9; for (let j = 0; j < 4; j++) { segs(B[j].o, B[j].d, B[j].L, q[0], q[1], P_, K_); l = Math.min(l, P_.distanceTo(K_)); } s += Math.max(0, q[2] + .012 - l); } return s; }
   /** When turning step by step gets stuck between two solids, look at the whole cone the wrist can reach. */
-  free(S, h, d, fd, lim) {
-    let best = this.depth(S, h, d); if (best < .004) return; const e1 = v().crossVectors(fd, Math.abs(fd.y) < .9 ? Y : X).normalize(), e2 = v().crossVectors(fd, e1), c = v(), d0 = d.clone(); best += .004;
-    for (let i = 0; i < 5; i++) for (let j = 0; j < 20; j++) { const e = lerp(lim, .1, i / 4), a = j * Math.PI / 10, m = Math.sqrt(1 - e * e); c.copy(fd).multiplyScalar(e).addScaledVector(e1, m * Math.cos(a)).addScaledVector(e2, m * Math.sin(a)); const s = this.depth(S, h, c) + .03 * (1 - c.dot(d0)); if (s < best) { best = s; d.copy(c); } }
+  free(S, h, d, out, fd, lim) {
+    let best = this.depth(S, h, d, out); if (best < .004) return; const e1 = v().crossVectors(fd, Math.abs(fd.y) < .9 ? Y : X).normalize(), e2 = v().crossVectors(fd, e1), c = v(), d0 = d.clone(); best += .004;
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 20; j++) { const e = lerp(lim, .1, i / 4), a = j * Math.PI / 10, m = Math.sqrt(1 - e * e); c.copy(fd).multiplyScalar(e).addScaledVector(e1, m * Math.cos(a)).addScaledVector(e2, m * Math.sin(a)); const s = this.depth(S, h, c, out) + .03 * (1 - c.dot(d0)); if (s < best) { best = s; d.copy(c); } }
   }
   update(dt, sim) {
     const s = this.s; this.t += dt; const T0 = this.t, crash = sim.state === 'crash', c = crash ? Math.min(1, sim.crashT * 4) : 0, done = sim.state === 'done' && sim.speed < 9, idle = sim.state === 'ready', u = sim.speed;
-    if (this.seen === 'crash' && !crash) { this.rise = 0; this.loose = null; for (const n of ['L', 'R']) for (const k of this.hand[n]) k.v = 0; } if (crash && this.seen !== 'crash') this.release(sim); this.seen = sim.state; this.rise += dt; const up = 1 - clamp(this.rise / 1.1, 0, 1) ** .6;
+    if (this.seen === 'crash' && !crash) { this.rise = 0; this.loose = null; for (const n of ['L', 'R']) for (const k of this.hand[n]) k.v = 0; } if (crash && this.seen !== 'crash') this.release(sim); this.seen = sim.state;
+    if (crash) { (this.fallen ||= new Fall(this, sim)).step(dt, sim); this.fallen.wear(); this.fold = 0; this.aimed.L = this.aimed.R = null; return this.write(dt); } this.fallen = null; this.rise += dt; const up = 1 - clamp(this.rise / 1.1, 0, 1) ** .6;
     const tuck = s.tuck.to(sim.tuck * (sim.air ? .35 : 1), dt), brake = s.brake.to(sim.brake * Math.min(1, u / 5), dt), air = s.air.to(sim.air ? 1 : 0, dt), sb = sim.side * brake, G = 9.81;
     // Lean = where gravity and the turning force balance. A hockey stop leans back against the slide.
     const lean = s.lean.to(clamp(Math.atan2(sim.lat, Math.max(sim.N, 5)), -1.08, 1.08) * (sim.air ? .3 : 1) * (1 - brake) - sb * .50 * Math.min(1, u / 9), dt), al = Math.abs(lean), side = Math.sign(lean) || 1, ski = s.ski.to(sim.air ? lean * .5 : lerp(lean, sim.edge, .4) * (1 - brake) - sb * .62, dt), jolt = clamp(sim.load - 1, -1, 2.5);
@@ -132,12 +138,16 @@ root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.r
         const to = T.clone().add(off.clone().applyQuaternion(mid)); this.shoulder(n, sx, to);
         w = this.limb('uparm_' + n, 'foarm_' + n, wr, to, hint, this.elbow[n]); fd = w.clone().sub(b0.dp).normalize(); const fist = w.clone().addScaledVector(fd, .075);
         if (k && !i) { const c = ch; thread = v(sx * (TUCK.pit[0] + .20 * wide), TUCK.pit[1], TUCK.pit[2]).applyQuaternion(c.dq).add(c.dp).sub(fist).normalize(); pd.lerp(thread, k).normalize(); }
-        const own = [this.b['uparm_' + n].dp.clone().lerp(b0.dp, .40), b0.dp.clone(), .046, true], all = [...solids, own], lim = lerp(-.80, -.94, Math.min(1, tk * 2.5)), go = this.clear(all, fist, pd, out, fd, lim); if (i === 3 || i === 6) this.free(all, fist, pd, fd, lim); if (go.length() < .002) break; off.add(go.applyQuaternion(midI).clampLength(0, .10));
+        const own = [this.b['uparm_' + n].dp.clone().lerp(b0.dp, .20 * (1 - pad)), b0.dp.clone(), .050 + .005 * pad, true], all = [...solids, own], lim = lerp(-.80, -.94, Math.min(1, tk * 2.5)), go = this.clear(all, fist, pd, out, fd, lim); if (i === 3 || i === 6) this.free(all, fist, pd, out, fd, lim); if (go.length() < .002) break; off.add(go.applyQuaternion(midI).clampLength(0, .10));
       }
       if (was) { const from = was.clone().applyQuaternion(mid), g = from.angleTo(pd), top = 14 * dt; if (g > top && dt) pd.copy(from.applyAxisAngle(v().crossVectors(from, pd).normalize(), top)); }   // no wrist snaps
       this.aimed[n] = pd.clone().applyQuaternion(midI);
       hd.dp.copy(w).addScaledVector(fd, .075); this.aim('hand_' + n, v(0, -1, 0), v(0, 0, 1), pd, fd);
+      this.b['pole_' + n].dp.copy(hd.dp); this.aim('pole_' + n, v(0, -1, 0), v(sx, 0, 0), pd, across(pd, out));
     }
+    this.write(dt);
+  }
+  write(dt) {
     for (const n of ['L', 'R']) for (const [h, a, b] of [['hipj_', 'pelvis', 'thigh_' + n], ['knee_', 'thigh_' + n, 'shin_' + n], ['shj_', 'clav_' + n, 'uparm_' + n], ['elbow_', 'uparm_' + n, 'foarm_' + n]]) { const k = this.b[h + n]; k.dp.copy(this.b[b].dp); k.dq.copy(this.b[a].dq).slerp(this.b[b].dq, .5); }
     if (this.loose) this.fly(dt);
     // --- write local matrices

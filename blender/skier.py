@@ -143,8 +143,9 @@ def binding(P):
         for y in(-.1,-.02,.05):d=smax(d,-cyl(Q,(sx*.018,y,.036),(sx*.018,y,.05),.0045),.001)
     return d
 PL=1.13
+def bow(t):return .13*sstep(.05,.42,t)*(1-sstep(.50,1.06,t))      # downhill poles wrap round the hips; src/rig.js collides with the same curve
 def pole(P):
-    Q=P-HAND;z=Q[:,2];r=np.hypot(Q[:,0],Q[:,1])
+    Q=P-HAND;Q[:,0]-=bow(-Q[:,2]);z=Q[:,2];r=np.hypot(Q[:,0],Q[:,1])
     d=np.maximum(np.abs(z+PL/2-.06)-PL/2-.0,r-np.interp(z,[-PL,-.1],[.0058,.0088]))
     g=np.maximum(np.abs(z)-.075,r-.0145-.0015*np.sin(z*330));d=smin(d,g,.003);d=smin(d,ell(Q,(0,0,.080),(.0175,.020,.011)),.006)
     bz=-PL+.115;bk=np.maximum(np.abs(z-bz-.12*np.clip(r-.01,0,1))-.003,r-.038);hole=np.sin(np.arctan2(Q[:,1],Q[:,0])*5);bk=np.maximum(bk,-np.maximum(np.maximum(.014-r,r-.030),-(hole-.1)*.02));d=np.minimum(d,smin(bk,np.maximum(np.abs(z-bz)-.014,r-.012),.004))
@@ -229,7 +230,7 @@ def c_cuff(P):
 def c_bind(P):
     c,r,m=flat(P,INK*1.4,.38);Q=P-V(AX,0,0);mt=(np.abs(Q[:,0])>.041)&(Q[:,1]>.08);c[mt]=V(.6,.6,.62);m=np.where(mt,1.,m);c=mix(c,YEL,aa(np.abs(Q[:,1]-.205)-.03)*(Q[:,2]>.08));c=mix(c,WHT,aa(np.abs(Q[:,1]+.245)-.006)*(Q[:,2]>.06));return c,r,m
 def c_pole(P):
-    Q=P-HAND;c,r,m=flat(P,V(.70,.71,.72),.24,.9);z=Q[:,2];rr=np.hypot(Q[:,0],Q[:,1]);g=(z>-.078)|(rr>.0105);c[g]=INK;r=np.where(g,.7,r);m=np.where(g,0.,m)
+    Q=P-HAND;Q[:,0]-=bow(-Q[:,2]);c,r,m=flat(P,V(.70,.71,.72),.24,.9);z=Q[:,2];rr=np.hypot(Q[:,0],Q[:,1]);g=(z>-.078)|(rr>.0105);c[g]=INK;r=np.where(g,.7,r);m=np.where(g,0.,m)
     for a,b in((-.34,.10),(-.62,.03)):
         k=np.abs(z-a)<b;c[k]=YEL;m=np.where(k,0.,m);r=np.where(k,.3,r)
     return c,r,m
@@ -273,7 +274,7 @@ def pair(name,*a,bone,**k):
     part(name,*a,bone,**k);h,l,c,b,sl=PARTS[-1];l.name=name+'_L';PARTS[-1][3]=bone+'_L';PARTS.append([None,mirror_ob(l,name+'_R'),c,bone+'_R',sl])
 hx=HAND
 pair('glove',glove,hx-V(.09,.10,.09),hx+V(.09,.18,.11),.0014,.0036,c_glove,bone='hand',det=glove_det,dec=.42,slot='leather')
-pair('pole',pole,hx-V(.06,.06,PL+.02),hx+V(.06,.06,.12),.0018,.0030,c_pole,bone='hand',dec=.12)
+pair('pole',pole,hx-V(.06,.06,PL+.02),hx+V(.19,.06,.12),.0018,.0030,c_pole,bone='pole',dec=.18)
 pair('boot',boot_lo,(AX-.085,-.25,.04),(AX+.085,.15,.26),.0014,.0036,c_boot,bone='foot',dec=.36,up=False)
 pair('cuff',boot_cuff,(AX-.11,-.20,.14),(AX+.11,.13,.45),.0014,.0036,c_cuff,bone='shin',dec=.36,up=False)
 pair('bind',binding,(AX-.07,-.31,0),(AX+.07,.27,.14),.0016,.0034,c_bind,bone='ski',dec=.3,up=False)
@@ -328,7 +329,8 @@ u=lambda k:J[k]+D
 bone('pelvis',u('pelvis'),u('spine'));bone('spine',u('spine'),u('chest'),'pelvis');bone('chest',u('chest'),u('neck'),'spine');bone('neck',u('neck'),u('head'),'chest');bone('head',u('head'),u('head')+V(0,0,.2),'neck')
 for n,sx in(('L',1),('R',-1)):
     m=lambda v:mir(v,sx)
-    bone('clav_'+n,m(u('clav')),m(u('sh')),'chest');bone('uparm_'+n,m(u('sh')),m(u('el')),'clav_'+n);bone('foarm_'+n,m(u('el')),m(u('wr')),'uparm_'+n);bone('hand_'+n,m(HAND+D),m(HAND+D)+V(0,0,-.1),'foarm_'+n)
+    bone('clav_'+n,m(u('clav')),m(u('sh')),'chest');bone('uparm_'+n,m(u('sh')),m(u('el')),'clav_'+n);bone('foarm_'+n,m(u('el')),m(u('wr')),'uparm_'+n);bone('hand_'+n,m(HAND+D),m(HAND+D)+V(0,0,-.1),'foarm_'+n);bone('pole_'+n,m(HAND+D),m(HAND+D)+V(0,0,-.1),'hand_'+n)   # a bone of its own: the bend turns in the fist
+    
     bone('thigh_'+n,m(u('hip')),m(u('kn')),'pelvis');bone('shin_'+n,m(u('kn')),m(u('an')),'thigh_'+n);bone('foot_'+n,(sx*AX,0,0),(sx*AX,-.2,0));bone('ski_'+n,(sx*AX,0,0),(sx*AX,.2,0))
     for h_,j,par in(('hipj_','hip','pelvis'),('knee_','kn','thigh_'+n),('shj_','sh','clav_'+n),('elbow_','el','uparm_'+n)):bone(h_+n,m(u(j)),m(u(j))+V(0,0,.05),par)   # half-way joints keep a bent limb round
 bpy.ops.object.mode_set(mode='OBJECT')

@@ -203,6 +203,10 @@ void main(){vec3 v=w-cameraPosition;float L=length(v);vec3 d=v/L;float dy=min(d.
   sea.position.set(0, -940, 1300); sea.renderOrder = 1; scene.add(sea);
 
   // --- skiers: woven, coated, leather and mirrored materials over one shared texture set; Claude's copy has the yellow dyed orange
+  function bibNumber(s) {   // printed over the baked 07; fills the middle half of the square
+    const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 1024; g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 1024); g.fillStyle = '#fff'; g.font = '700 700px Bahnschrift,"DIN Alternate","Roboto Condensed","Arial Narrow",sans-serif'; g.textAlign = 'center';
+    const m = g.measureText(s), h = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent, k = 512 / h; g.setTransform(k * .92, 0, 0, k, 512, 512 + 256 - m.actualBoundingBoxDescent * k); g.fillText(s, 0, 0); const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t;
+  }
   function dress(root, dye) {
     const wind = { value: 0 }, made = {};
     for (const m of meshes(root)) {
@@ -211,10 +215,10 @@ void main(){vec3 v=w-cameraPosition;float L=length(v);vec3 d=v/L;float dy=min(d.
         if (k === 'cloth') { x.sheen = .55; x.sheenRoughness = .45; x.sheenColor.setRGB(.30, .33, .40); } if (k === 'suit') { x.sheen = .5; x.sheenRoughness = .4; x.sheenColor.setRGB(.34, .40, .52); } if (k === 'shell') { x.clearcoat = .55; x.clearcoatRoughness = .16; } if (k === 'lens') { x.clearcoat = 1; x.clearcoatRoughness = .03; x.iridescence = .8; x.iridescenceIOR = 1.8; x.envMapIntensity = 1.6; }
         const cloth = k === 'cloth', suit = k === 'suit', skin = k === 'leather'; if (cloth || suit) { x.side = THREE.DoubleSide; x.shadowSide = THREE.BackSide; }   // loose edges show a dark lining, never daylight
         x.onBeforeCompile = s => {
-          s.uniforms.uT = U.time; s.uniforms.uW = wind; s.uniforms.tD = { value: det };
+          s.uniforms.uT = U.time; s.uniforms.uW = wind; s.uniforms.tD = { value: det }; if (dye && cloth) s.uniforms.tN = { value: bibNumber('12') };
           s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vB,vBN;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvB=position;vBN=normal;${cloth ? 'transformed+=normal*uW*.0022*(1.+sin(position.y*36.+uT*47.)*sin(position.x*23.-position.z*19.+uT*31.));' : ''}`).replace('void main() {', 'uniform float uT,uW;\nvoid main() {');
-          s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vB,vBN;uniform float uT,uW;uniform sampler2D tD;')
-            .replace('#include <map_fragment>', `#include <map_fragment>\n${cloth || suit ? 'if(!gl_FrontFacing)diffuseColor.rgb=vec3(.012,.014,.02);' : ''}${dye ? '{vec3 c=diffuseColor.rgb;float y=smoothstep(.25,.6,(min(c.r,c.g*1.5)-c.b)/(c.r+.001));diffuseColor.rgb=mix(c,c.r*vec3(.92,.17,.055),y);}' : ''}
+          s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vB,vBN;uniform float uT,uW;uniform sampler2D tD,tN;')
+            .replace('#include <map_fragment>', `#include <map_fragment>\n${cloth || suit ? 'if(!gl_FrontFacing)diffuseColor.rgb=vec3(.012,.014,.02);' : ''}${dye && cloth ? `vec2 nb=vec2(vB.z<-.10?-vB.x:vB.x,vB.y-1.190)/(vB.z<-.10?.149:.115)-vec2(0.,vB.z<-.10?.054:-.023);float no=0.;if(abs(nb.x)<.68&&abs(nb.y)<.56){diffuseColor.rgb=mix(vec3(.97,.548,.004),diffuseColor.rgb,smoothstep(.12,.75,diffuseColor.r));no=texture2D(tN,nb*.5+.5).r;}` : ''}${dye ? '{vec3 c=diffuseColor.rgb;float y=smoothstep(.25,.6,(min(c.r,c.g*1.5)-c.b)/(c.r+.001));diffuseColor.rgb=mix(c,c.r*vec3(.92,.17,.055),y);}' : ''}${dye && cloth ? 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.016,.022,.040),no);' : ''}
 vec3 bn=abs(vBN);vec2 fu=bn.x>bn.y&&bn.x>bn.z?vB.zy:bn.y>bn.z?vB.xz:vB.xy;vec3 fd=texture2D(tD,fu*3.1).xyz*2.-1.;diffuseColor.rgb*=1.+${cloth ? '.16' : '.05'}*fd.z;`)
             .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {vec3 g=vec3(0.);vec3 dx=normalize(dFdx(vViewPosition)),dy=normalize(dFdy(vViewPosition));${cloth ? `
@@ -298,7 +302,7 @@ vec3 bn=abs(vBN);vec2 fu=bn.x>bn.y&&bn.x>bn.z?vB.zy:bn.y>bn.z?vB.xz:vB.xy;vec3 f
   const tracks = new THREE.Mesh(tg, new THREE.MeshStandardMaterial({ map: tt, transparent: true, depthWrite: false, roughness: .9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, side: THREE.DoubleSide, onBeforeCompile: s => { s.vertexShader = s.vertexShader.replace('#include <shadowmap_vertex>', `worldPosition.xyz+=${glv(SUN)}*.16;\n#include <shadowmap_vertex>`);   // the snow just above a groove must not shadow it
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `{if(dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz)<0.)normal=-normal;float u=vMapUv.x*2.-1.,q=abs(u);vec2 du=vec2(dFdx(u),dFdy(u));vec3 X=dFdx(vViewPosition),Y=dFdy(vViewPosition);vec3 T=normalize(-(X*du.x+Y*du.y)+1e-7);
  float w=exp(-pow((q-.52)/.13,2.))*1.05-exp(-pow((q-.90)/.09,2.))*.8;normal=normalize(normal-T*sign(u)*w*(1.-smoothstep(.25,.9,fwidth(u))));}`); } })); tracks.receiveShadow = true; tracks.frustumCulled = false; scene.add(tracks);
-  function track(a, b) { const i = th = (th + 1) % TN; let k = i * 12, m = i * 8; a.v ??= 0; b.v = a.v + Math.hypot(b.x - a.x, b.z - a.z) / 2.2;   // each ski keeps its own run of texture
+  function track(a, b, live) { const i = live === undefined ? th = (th + 1) % (TN - 4) : TN - 4 + live; let k = i * 12, m = i * 8; a.v ??= 0; b.v = a.v + Math.hypot(b.x - a.x, b.z - a.z) / 2.2;   // each ski keeps its own run of texture
     for (const e of [a, b]) for (const s of [-1, 1]) { const x = e.x + e.rx * s * e.w, z = e.z + e.rz * s * e.w; tp.set([x, W.height(x, z) + e.up, z], k); const tl = Math.min(.2, .008 / e.w), l = Math.hypot(tl, 1); tn.set([-e.rx * s * tl / l, 1 / l, -e.rz * s * tl / l], k); k += 3; tu.set([(s + 1) / 2, e === a ? a.v : b.v], m); m += 2; } tg.attributes.uv.needsUpdate = true; tg.attributes.position.needsUpdate = tg.attributes.normal.needsUpdate = true; }
   function clearTracks() { tp.fill(0); tg.attributes.position.needsUpdate = true; }
   function updateGates(dt) { let ch = false; for (const p of pairs) { if (Math.abs(p.a) + Math.abs(p.v) < .002) continue; p.v += (-90 * p.a - 5 * p.v) * dt; p.a += p.v * dt; ch = true; M.makeRotationY(Math.PI).premultiply(new THREE.Matrix4().makeRotationX(p.a)).setPosition(p.x, p.y, p.z); gateI[p.red].setMatrixAt(p.k, M); gateI[p.red].instanceMatrix.needsUpdate = true; } }

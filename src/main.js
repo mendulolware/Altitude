@@ -86,22 +86,22 @@ function finish(t) {
 const R = () => Math.random() - .5;
 function snow(pow, a, sim = me.sim) { const c = Math.cos(sim.yaw), s = Math.sin(sim.yaw), o = R() * .7, l = R() * 1.6; S.puff(sim.x + c * o + s * l, sim.y + .05, sim.z - s * o + c * l, sim.vx * .45 + R() * 3.2 * pow, Math.random() * 2.6 * pow, sim.vz * .45 + R() * 3.2 * pow, .10 + Math.random() * .30, a * Math.random(), .5 + Math.random() * .9); }
 function spray(dt, sim = me.sim) {
-  if (sim.air || sim.state === 'ready' || sim.speed < 2) return; const v = sim.speed, k = Math.min(1, Math.abs(sim.lat) / 22) * .9 + Math.min(1, Math.abs(sim.skid) * 2.2) + sim.brake * 1.2 + sim.off * .8, n = Math.min(26, (k * v * 1.5 + v * .05) * dt * 26), sd = Math.sign(sim.edge) || 1, c = Math.cos(sim.yaw), s = Math.sin(sim.yaw);
-  for (let i = 0; i < n || Math.random() < n - i; i++) { if (i > 30) break; const l = -.75 + Math.random() * 1.2, o = sd * (.12 + Math.random() * .16), stop = sim.brake > .5, out = stop ? (Math.random() - .5) * (2 + v * .30) : sd * (.6 + Math.random() * 2.6) * k * (.5 + v * .06), f = stop ? .55 + Math.random() * .75 : .42 + Math.random() * .3;   // a hockey stop throws a fan ahead of the skis
+  if (sim.air || sim.state === 'ready' || sim.speed < 2) return; const v = sim.speed, k = Math.min(1, Math.abs(sim.lat) / 22) * .9 + Math.min(1, Math.abs(sim.skid) * 2.2) + sim.brake * 1.2 + sim.off * .8 + (sim.state === 'crash' ? 1 : 0), n = Math.min(26, (k * v * 1.5 + v * .05) * dt * 26), sd = Math.sign(sim.edge) || 1, c = Math.cos(sim.yaw), s = Math.sin(sim.yaw);
+  for (let i = 0; i < n || Math.random() < n - i; i++) { if (i > 30) break; const l = -.75 + Math.random() * 1.2, o = sd * (.12 + Math.random() * .16), stop = sim.brake > .5 || sim.state === 'crash', out = stop ? (Math.random() - .5) * (2 + v * .30) : sd * (.6 + Math.random() * 2.6) * k * (.5 + v * .06), f = stop ? .55 + Math.random() * .75 : .42 + Math.random() * .3;   // a hockey stop throws a fan ahead of the skis
     S.puff(sim.x + c * o + s * l, sim.y + .04, sim.z - s * o + c * l, sim.vx * f + c * out + R(), .4 + Math.random() * (.8 + v * .058) * k, sim.vz * f - s * out + R(), .05 + Math.random() * .27, .30 + .45 * Math.random(), .30 + Math.random() * .75); }
 }
-function trackSkis({ sim, track: prevTrack } = me) {
-  const c = Math.cos(sim.yaw), s = Math.sin(sim.yaw); const w = .036 + Math.abs(Math.sin(sim.skid)) * .42 + sim.brake * .5 + Math.abs(sim.edge) * .02 + (sim.state === 'crash' ? .08 : 0), one = clamp((w - .10) / .08, 0, 1);   // sideways skis sweep one shared band, not two
-  for (const i of [0, 1]) { const o = (i ? -.155 : .155) * (1 - one); if (i && one === 1 || sim.air || sim.state === 'ready') { prevTrack[i] = null; continue; }
+const NIL = { x: 0, z: 0, rx: 0, rz: 0, w: 1e-6, up: -9 };
+function trackSkis(who = me) {
+  const { sim, track: prevTrack } = who;
+  const c = Math.cos(sim.yaw), s = Math.sin(sim.yaw); const w = .036 + Math.abs(Math.sin(sim.skid)) * .42 + sim.brake * .5 + Math.abs(sim.edge) * .02 + (sim.state === 'crash' ? .5 : 0), one = clamp((w - .10) / .08, 0, 1);   // sideways skis sweep one shared band, not two
+  for (const i of [0, 1]) { const o = (i ? -.155 : .155) * (1 - one); if (i && one === 1 || sim.air || sim.state === 'ready') { if (prevTrack[i]) S.track(NIL, { ...NIL }, i + (who === me ? 0 : 2)); prevTrack[i] = null; continue; }
     const d = Math.atan2(sim.vx, sim.vz), e = { x: sim.x + c * o - s * .3, z: sim.z - s * o - c * .3, rx: Math.cos(d), rz: -Math.sin(d), w: Math.min(.6, w), up: .008 + .035 * one }, p = prevTrack[i];
-    if (!p) prevTrack[i] = e; else if (Math.hypot(e.x - p.x, e.z - p.z) > .3) { S.track(p, e); prevTrack[i] = e; } }
+    if (!p) prevTrack[i] = e; else if (Math.hypot(e.x - p.x, e.z - p.z) > .3) { S.track(p, e); prevTrack[i] = e; }
+    const l = prevTrack[i]; S.track(l, { ...e, x: e.x + s * .42, z: e.z + c * .42, w: e.w * .72 }, i + (who === me ? 0 : 2)); }   // the newest stretch is redrawn each frame, right up to the boots
 }
 function pose(dt, w = me) {
   const T = S.THREE, { sim, g, rig, q: rootQ } = w; g.position.set(sim.x, sim.y + .010, sim.z); const n = V3.set(...sim.n).lerp(up.set(0, 1, 0), sim.air ? .55 : 0).normalize(), crash = sim.state === 'crash', hd = sim.yaw + (crash ? 0 : sim.side * sim.brake * 1.12 * Math.min(1, sim.speed / 5));
   const f = new T.Vector3(Math.sin(hd), 0, Math.cos(hd)); f.addScaledVector(n, -f.dot(n)).normalize(); const x = new T.Vector3().crossVectors(n, f), q = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, n, f)), ax = (a, r) => new T.Quaternion().setFromAxisAngle(a, r);
-  if (crash) { // thrown onto the side, then rolling about the body's length
-    const c = Math.min(1, sim.crashT * 3.4), e = c * c * (3 - 2 * c); q.multiply(ax(new T.Vector3(0, 0, 1), 1.48 * e * sim.side)).multiply(ax(new T.Vector3(0, 1, 0), sim.tumble)); g.position.addScaledVector(n, .24 * e).sub(new T.Vector3(0, .72 * e, 0).applyQuaternion(rootQ)).addScaledVector(n, .72 * e * (1 - e));
-  }
   rootQ.slerp(q, w.snap ? 1 : 1 - Math.exp(-(sim.air ? 7 : 20) * dt)); g.quaternion.copy(rootQ);
   if (sim.flip) { const c = new T.Vector3(0, .78, 0).applyQuaternion(rootQ); g.position.add(c); g.quaternion.multiply(ax(new T.Vector3(1, 0, 0), -sim.flip)); g.position.sub(new T.Vector3(0, .78, 0).applyQuaternion(g.quaternion)); }   // flips turn about the hips
   rig.fp = w === me && view === 1 && mode === 'play'; rig.update(dt, sim); w.wind.value = calm.matches ? 0 : clamp((sim.speed - 4) / 24, 0, 1.2); g.updateMatrixWorld(true); w.snap = false;
