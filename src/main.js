@@ -39,7 +39,7 @@ function setMode(m) {
 }
 function say(t, kind = '') { const e = document.createElement('div'); e.className = 'tag ' + kind; e.textContent = t; $('#say').replaceChildren(e); clearTimeout(say.t); say.t = setTimeout(() => e.remove(), 1500); }
 let sport = 'ski', surf = null;
-function ride() { if (sport === 'surf') { surf.ride(); if (!manual) audio.start(); return setMode('play'); } sim.reset(); pal.reset(); them.snap = me.snap = true; duel(); splits = []; S.clearTracks(); for (const c of $('#fg').children) c.classList.remove('ok', 'no'); $('#delta').textContent = ''; $('#delta').className = ''; if (!manual) audio.start(); setMode('play'); count = 3; countT = 0; endT = 0; camSnap = true; say('3'); audio.tone(520, .12, .25); }
+function ride() { if (sport === 'surf') { if (!manual) audio.start(); surf.ride(); return setMode('play'); } sim.reset(); pal.reset(); them.snap = me.snap = true; duel(); splits = []; S.clearTracks(); for (const c of $('#fg').children) c.classList.remove('ok', 'no'); $('#delta').textContent = ''; $('#delta').className = ''; if (!manual) audio.start(); setMode('play'); count = 3; countT = 0; endT = 0; camSnap = true; say('3'); audio.tone(520, .12, .25); }
 let count = 0, countT = 0, endT = 0, camSnap = true;
 $('#go').onclick = $('#again').onclick = ride; $('#resume').onclick = () => { setMode('play'); audio.c && audio.c.resume(); };
 const mute = () => { const m = audio.on; audio.mute(m); $('#snd').textContent = m ? 'Sound off' : 'Sound on'; $('#snd').setAttribute('aria-pressed', String(!m)); }; $('#snd').onclick = mute;
@@ -78,7 +78,7 @@ function duel() {
 function chat(t) { $('#chat').textContent = t; $('#chat').hidden = !t; clearTimeout(chat.t); chat.t = setTimeout(() => $('#chat').hidden = true, 6000); }
 function join(on) { joined = on; S.partner.visible = on; $('#gap').hidden = !on; if (mode !== 'play') { pal.reset(); them.snap = true; } duel(); }
 /** What Claude calls from outside the page. */
-window.partner = { join(plan = []) { if (sport === 'surf') return { joined: false, reason: 'Claude can only ride along on the ski run. Pick Ski first.' }; pal.plan(plan); join(true); return this.look(); }, leave() { join(false); }, plan: l => pal.plan(l), drive: o => pal.drive(o), say: chat, look: () => ({ mode, sport, joined, ...pal.look(sim) }) };
+window.partner = { join(plan = []) { if (sport === 'surf') return { joined: false, reason: 'Claude can only ride along on the ski run. Pick Ski first.' }; pal.plan(plan); join(true); return this.look(); }, leave() { join(false); }, plan: l => pal.plan(l), drive: o => pal.drive(o), say: chat, look: () => sport === 'surf' ? { mode, sport, joined, me: { state: surf.sim.state, m: Math.round(surf.W.zb), kmh: Math.round(surf.sim.speed * KM), time: +surf.sim.t.toFixed(2), mark: +surf.sim.mark.toFixed(1), falls: surf.sim.falls, air: surf.sim.air, barrel: surf.sim.inTube } } : { mode, sport, joined, ...pal.look(sim) } };
 function finish(t) {
   duel();
   const nb = !best || t < best.t; $('#stampT').textContent = fmt(t); const miss = sim.res.filter(r => r < 0).length; $('#stampN').textContent = nb ? 'New best' : `${(t - best.t).toFixed(2)} s off your best`;
@@ -160,7 +160,7 @@ async function pick(name) {
     try { S.sport(true); $('#load').style.setProperty('--p', .4); await frames2(); surf = await createSurf({ S, $, say, audio, setMode, calm }); }
     catch (e) { console.error(e); S.sport(false); body.dataset.sport = from; $('#sport [value=ski]').checked = true; setMode(was); say('The wave did not load. Try again.', 'bad'); return; }
   } else S.sport(name === 'surf');
-  sport = body.dataset.sport = name; $(`#sport [value=${name}]`).checked = true; if (surf) { surf.home(); surf.snapCam(); } sim.reset(); me.snap = camSnap = true; S.clearTracks(); count = endT = 0; S.grade.uniforms.uW.value = S.grade.uniforms.uU.value = S.grade.uniforms.uB.value = 0; if (audio.c && audio.c.state === 'suspended') audio.c.resume(); mode = 'menu'; advance(.016, input); S.render(.016, centre(), lead()); setMode('menu');
+  sport = body.dataset.sport = name; $(`#sport [value=${name}]`).checked = true; if (surf) { surf.home(); surf.snapCam(); } sim.reset(); me.snap = camSnap = true; S.clearTracks(); count = endT = 0; S.grade.uniforms.uW.value = S.grade.uniforms.uU.value = S.grade.uniforms.uB.value = 0; if (audio.c) audio.c.suspend(); mode = 'menu'; advance(.016, input); S.render(.016, centre(), lead()); setMode('menu');
 }
 $('#sport').onchange = e => pick(e.target.value);
 (async () => {

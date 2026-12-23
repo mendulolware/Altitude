@@ -37,7 +37,7 @@ Pick Ski or Surf on the lift ticket.
 | ← → | Turn up the face and back down | With Space: spin |
 | ↑ | Pump for speed | With Space: frontflip |
 | ↓ | Stall, to let the barrel catch you | With Space: backflip |
-| Space | Hold, then release at the lip to launch | Hold to rotate, let go to land |
+| Space | Hold while riding up to launch off the lip | Hold to rotate, let go to land |
 | Shift | | Grab your rail |
 | C / R / Esc / M | Rider view, restart, pause, mute | |
 

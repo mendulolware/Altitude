@@ -34,7 +34,7 @@ export class SurfRig extends Rig {
     const mid = rz(lean * .45), turn = clamp(lead * 1.4, -1, 1), wide = 1 - .25 * deep;
     for (const [n, sx] of [['R', -1], ['L', 1]]) {
       const F = sx < 0, A = this.arm[n]; let T = F ? v(.30 + .20 * turn, .06 - .12 * turn + .08 * pump * beat, .58) : v(.40 - .26 * turn, .14 + .16 * turn - .07 * pump * beat, -.46);
-      if (tube > .02) T.lerp(F ? v(.22, .02, .66) : v(.60, .30, -.30), tube); if (air > .02) T.lerp(F ? v(.40, .40, .50) : v(.0, .52, -.62), air * .85); if (idle) T.set(F ? .30 : .34, F ? .10 : .12, F ? .48 : -.38); T.y *= wide;
+      if (tube > .02) T.lerp(F ? v(.22, .02, .66) : v(.60, .30, -.30), tube); if (air > .02) T.lerp(F ? v(.40, .40, .50) : v(.0, .52, -.62), air * .85); if (this.fp && F) { T.y = Math.min(T.y, .10); T.z += .12; } if (idle) T.set(F ? .30 : .34, F ? .10 : .12, F ? .48 : -.38); T.y *= wide;
       T.set(A[0].to(T.x, dt, sim.lat * .8), A[1].to(T.y + breath, dt, -jolt * 9), A[2].to(T.z, dt, -sim.fwd * 1.0)); T.applyQuaternion(mid).add(P); if (!F && grab > .02) T.lerp(on(.25, .05, -.05), grab);
       const b0 = this.b['foarm_' + n], hd = this.b['hand_' + n], wr = hd.p.clone().sub(b0.p).multiplyScalar(.99).add(b0.p); this.shoulder(n, sx, T); const hint = F ? v(-.35, -.60, -.45) : v(-.40, -.45, -.10); const e = this.limb('uparm_' + n, 'foarm_' + n, wr, T, hint.applyQuaternion(mid), this.elbow[n]); hd.dp.copy(e);
       hd.dq.copy(b0.dq).multiply(q().setFromAxisAngle(Z, sx * (F ? -.55 : -.75))).multiply(rx(-.18 + .10 * Math.sin(T0 * 1.7 + sx)));   // palms turned to the water
