@@ -23,8 +23,10 @@ function paint(THREE, base, dark, rnd) {
   for (let i = 0; i < 70; i++) { const x = rnd() * W, h = 30 + rnd() * 130; g.strokeStyle = `rgba(240,244,238,${.12 + rnd() * .22})`; g.lineWidth = .6 + rnd() * 1.6; g.beginPath(); g.moveTo(x, wl - 4 + rnd() * 6); g.lineTo(x + (rnd() - .5) * 4, wl - h); g.stroke(); }
   const sc = g.createLinearGradient(0, wl - 46, 0, wl + 4); sc.addColorStop(0, 'rgba(30,55,40,0)'); sc.addColorStop(.7, 'rgba(26,48,36,.55)'); sc.addColorStop(1, 'rgba(14,30,24,.75)'); g.fillStyle = sc; g.fillRect(0, wl - 46, W, 50);
   g.fillStyle = dark; g.globalAlpha = .6; g.fillRect(0, wl + 4, W, H - wl); g.globalAlpha = 1;
-  g.font = 'bold 34px Arial, sans-serif'; g.fillStyle = 'rgba(246,244,236,.9)'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  for (const x of [W * .25, W * .75]) g.fillText('COLD SMOKE', x, H * .4);
+  for (const v of [276, 220]) for (let i = 0; i < 26; i++) { const x = rnd() * W, h = 20 + rnd() * 70; g.strokeStyle = `rgba(150,72,30,${.1 + rnd() * .2})`; g.lineWidth = .8 + rnd() * 2.2; g.beginPath(); g.moveTo(x, v); g.lineTo(x + (rnd() - .5) * 3, v + h); g.stroke(); }   // rust running from the seams
+  for (let i = 0; i < 40; i++) { const x = rnd() * W, y = rnd() * H, r = 8 + rnd() * 26, d = g.createRadialGradient(x, y, 0, x, y, r); d.addColorStop(0, 'rgba(20,20,20,.16)'); d.addColorStop(1, 'rgba(20,20,20,0)'); g.fillStyle = d; g.fillRect(x - r, y - r, 2 * r, 2 * r); }   // dents
+  g.font = 'bold 30px Arial, sans-serif'; g.fillStyle = 'rgba(246,244,236,.88)'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const x of [W * .25, W * .75]) { g.save(); g.translate(x, H * .4); g.scale(.55, 1); g.fillText('COLD SMOKE', 0, 0); g.restore(); }   // squeezed, so it reads from one side
   // roughness: dry enamel rough and patchy, the band at the waterline wet and smooth
   const r = document.createElement('canvas'); r.width = W; r.height = H; const q = r.getContext('2d');
   q.fillStyle = '#d6d6d6'; q.fillRect(0, 0, W, H);
@@ -52,19 +54,24 @@ function merge(THREE, parts) {
 
 /** One buoy in its own frame: origin at the water, y up. The hull hangs 0.6 m under; the topmark ends at 1.62 m, the lamp sits at 1.72 m. */
 function hullGeo(THREE, cone) {
-  const T = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z), R = (a, x, y, z) => new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(x, y, z), a), I = new THREE.Matrix4(), steel = [.55, .57, .6], white = [1, 1, 1], black = [.03, .03, .03], grey = [.75, .75, .75];
+  const T = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z), R = (a, x, y, z) => new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(x, y, z), a), I = new THREE.Matrix4(), steel = [.55, .57, .6], white = [1, 1, 1], worn = [.07, .07, .075], grey = [.75, .75, .75];
   const prof = [[0, -.6], [.12, -.58], [.2, -.45], [.23, -.2], [.235, .05], [.225, .4], [.2, .8], [.19, .95], [.2, 1.02], [.15, 1.06], [0, 1.07]].map(([x, y]) => new THREE.Vector2(x, y));
   const parts = [
     [new THREE.LatheGeometry(prof, 24), white, I],
-    [new THREE.CylinderGeometry(.237, .237, .06, 24, 1, true), white, T(0, .02, 0), 1],                                      // foam collar at the waterline
+    [new THREE.RingGeometry(.236, .29, 24), [.6, .7, .7], T(0, .002, 0).multiply(R(-Math.PI / 2, 1, 0, 0)), 1],              // foam at the waterline, thin and grey, not a plate
+    [new THREE.RingGeometry(.222, .236, 24), [.1, .17, .17], T(0, .001, 0).multiply(R(-Math.PI / 2, 1, 0, 0)), 1],          // wet dark line where the hull meets the water
+    [new THREE.TorusGeometry(.25, .03, 6, 16), [.08, .08, .08], T(0, .3, 0).multiply(R(Math.PI / 2, 1, 0, 0)), 1],            // rubber fender ring at the waist
     [new THREE.TorusGeometry(.232, .008, 6, 12), grey, T(0, .28, 0).multiply(R(Math.PI / 2, 1, 0, 0)), 1],                    // seams
     [new THREE.TorusGeometry(.226, .008, 6, 12), grey, T(0, .72, 0).multiply(R(Math.PI / 2, 1, 0, 0)), 1],
     [new THREE.TorusGeometry(.2, .011, 6, 16), steel, T(0, 1.03, 0).multiply(R(Math.PI / 2, 1, 0, 0)), 1],                   // grab ring
-    [new THREE.TorusGeometry(.035, .008, 4, 8), steel, T(0, 1.1, 0), 1],                                                      // lifting eye
+    [new THREE.TorusGeometry(.04, .009, 4, 8), steel, T(.11, 1.1, 0), 1], [new THREE.TorusGeometry(.04, .009, 4, 8), steel, T(-.11, 1.1, 0), 1],   // two lifting eyes on the cap
     [new THREE.CylinderGeometry(.016, .016, .55, 8, 1, true), steel, T(0, 1.345, 0), 1]];                                      // mast
   // topmark: two black cones, both points up (north) or both points down (south), one above the other, big enough to read at 40 m
   const flip = cone === 'down' ? R(Math.PI, 1, 0, 0) : I;
-  for (const y of [1.2, 1.49]) parts.push([new THREE.ConeGeometry(.19, .26, 16, 1, false), black, T(0, y, 0).multiply(flip), 1]);
+  for (const y of [1.2, 1.49]) {
+    parts.push([new THREE.ConeGeometry(.19, .26, 16, 1, false), worn, T(0, y, 0).multiply(flip), 1]);
+    parts.push([new THREE.TorusGeometry(.19, .012, 6, 16), grey, T(0, y + (cone === 'up' ? -.13 : .13), 0).multiply(R(Math.PI / 2, 1, 0, 0)), 1]);   // a rim round each cone's open end
+  }
   return merge(THREE, parts);
 }
 
