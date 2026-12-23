@@ -5,7 +5,7 @@ import { createBurst, createFan } from './splash.js';
 export const WAVE = `
 uniform float uZb,uH,uHol,uReach,uT;uniform vec4 uR;uniform float uLife;
 float sst(float a,float b,float x){x=clamp((x-a)/(b-a),0.,1.);return x*x*(3.-2.*x);}
-float gro(float z){return 1.+.75*(1.-exp(-max(0.,z)/1500.));}
+float gro(float z){return 1.+.75*sst(0.,2400.,z);}
 float steep(float s){return s<3.?1.:exp(-pow((s-3.)/22.,1.5));}
 float size(float s){return uH*(.24+.76*steep(s*.72));}
 float wave(vec2 p){float x=p.x,s=p.y-uZb,k=steep(s),h=size(s),gw=gro(uZb),w=mix(12.5,mix(5.4,4.7,uHol),k)*gw,e=mix(1.75,mix(2.35,3.,uHol),k);
@@ -99,7 +99,7 @@ varying vec3 vP,vQ;void main(){float e=1.-abs(vQ.x);float n=n2(vP.xz*2.6)*.6+n2(
   const kit = { u, WAVE, N2, LIGHT }, burst = createBurst(kit), fan = createFan(kit); g.add(burst, fan.mesh, fan.drops);
   // sea smoke: freezing air over warmer water, lying along the foot of the mountains
   for (const [R, h, a, o] of [[2600, 230, .80, 0], [900, 60, .34, 5]]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(R, R, h, 96, 1, true), new THREE.ShaderMaterial({ uniforms: u, side: THREE.BackSide, transparent: true, depthWrite: false, vertexShader: 'varying vec3 vP;varying vec2 vU;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}', fragmentShader: `${N2}${LIGHT}
-varying vec3 vP;varying vec2 vU;void main(){float x=vU.x*${(R / 18).toFixed(1)},n=n2(vec2(x+uT*.02,vU.y*3.-uT*.03+${o}.))*.55+n2(vec2(x*2.7-uT*.03,vU.y*7.))*.3+n2(vec2(x*7.,vU.y*14.+uT*.05))*.15;float a=sst_(1.,.0,vU.y*1.25+(.5-n)*1.1)*sst_(0.,.10,vU.y);vec3 d=normalize(vP-cameraPosition);vec3 c=mix(skyCol(normalize(vec3(d.x,.05,d.z))),vec3(.74,.81,.90),.35);gl_FragColor=vec4(c,a*${a.toFixed(2)});}` })); m.position.y = h / 2 - h * .10; m.frustumCulled = false; m.renderOrder = -.5; m.userData.follow = true; g.add(m); }
+uniform float uT;varying vec3 vP;varying vec2 vU;void main(){float x=vU.x*${(R / 18).toFixed(1)},n=n2(vec2(x+uT*.02,vU.y*3.-uT*.03+${o}.))*.55+n2(vec2(x*2.7-uT*.03,vU.y*7.))*.3+n2(vec2(x*7.,vU.y*14.+uT*.05))*.15;float a=sst_(1.,.0,vU.y*1.25+(.5-n)*1.1)*sst_(0.,.10,vU.y);vec3 d=normalize(vP-cameraPosition);vec3 c=mix(skyCol(normalize(vec3(d.x,.05,d.z))),vec3(.74,.81,.90),.35);gl_FragColor=vec4(c,a*${a.toFixed(2)});}` })); m.position.y = h / 2 - h * .10; m.frustumCulled = false; m.renderOrder = -.5; m.userData.follow = true; g.add(m); }
   const smoke = g.children.filter(c => c.userData.follow);
   g.visible = false; return { group: g, fan, trail, cut, set(W, p) { u.uR.value.set(p.x, p.z, p.yaw, Math.exp(-Math.max(0, p.y - W.height(p.x, p.z)) * 1.1)); u.uZb.value = W.zb; u.uH.value = W.H; u.uHol.value = W.hol; u.uReach.value = W.reach; u.uT.value = W.t; u.uPeel.value = W.peel; u.uLife.value = W.life; for (const s of smoke) s.position.z = W.zb; }, u };
 }

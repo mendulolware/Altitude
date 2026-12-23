@@ -10,12 +10,12 @@ const hsh = (j, a = 0) => fr(Math.sin(j * 91.7 + a * 37.1 + 17.3) * 43758.5453);
 export function tubeAt(k) { for (let j = TB.length; j <= k; j++) { const [pc, pw] = TB[j - 1], q = clamp(150 - 60 * Math.min(1, pc / 2500) + 30 * (hsh(j, 1) - .5), 80, 170), nw = (34 + 12 * hsh(j, 2)) * (1 + .12 * Math.min(1, pc / 2000)); TB.push([pc + pw + q + nw, nw]); } return TB[k]; }
 /** How hollow the reef makes the wave when the curl is at z: 1 throws a tube, 0 crumbles. */
 export const hollow = z => { let h = 0; for (let k = 0; ; k++) { const [c, w] = tubeAt(k); if (c - w > z) break; h = Math.max(h, sst(w, w * .55, Math.abs(z - c))); } return h; };
-/** How much bigger the wave stands at the curl z: 1 at the start, 1.61 at 2.5 km, 1.7 at 4 km. Width grows with it, so the slope stays. */
-export const grow = z => 1 + .75 * (1 - Math.exp(-Math.max(0, z) / 1500));
+/** How much bigger the wave stands at the curl z: 1 at the start, 1.05 at 300 m, 1.9 from 2.2 km on. Width grows with it, so the slope stays. */
+export const grow = z => 1 + .75 * sst(0, 2400, z);
 // Buoys: first at 34 m, then 28 m apart to 130 m (34, 62, 90), then 36 m closing to 18 m; never in a barrel or the 14 m before one; 12 m after one.
 const BU = [], BS = { z: null, run: 0, last: null, j: 0 };
 const clearOf = z => { for (let k = 0; ; k++) { const [c, w] = tubeAt(k); if (c - w - 14 > z) return z; if (z < c + w) z = c + w + 12; } };
-function pushBuoy(z, over) { BU.push({ z, over, x: ((over ? -3 : -4.4) + hsh(BU.length, 3)) * grow(z) }); }
+function pushBuoy(z, over) { BU.push({ z, over, x: ((over ? -3 : -4) + hsh(BU.length, 3)) * grow(z) }); }
 function stepBuoys() { // one buoy (or a double from 600 m) per call; the side alternates with no repeating pattern
   const { z, run, last, j } = BS; let over = last === null ? true : (j < 4 ? !last : (hsh(j, 4) < .7 ? !last : last)), r = run;
   if (last !== null && over === last && run >= 2) over = !last; r = last !== null && over === last ? run + 1 : 1; pushBuoy(z, over); let n = j + 1, zz = z;
@@ -26,7 +26,8 @@ export function buoyAt(i) { if (BS.z === null) BS.z = clearOf(34); while (BU.len
 export class Wave {
   constructor() { this.reset(); }
   reset() { this.zb = -14; this.t = 0; this.life = 1; this.ending = false; this.set(); }
-  set() { const z = this.zb; this.hol = hollow(z) * this.life; this.hollowing = hollow(z + 1) - this.hol; this.H = (3.1 + .38 * Math.sin(z / 47) + .22 * Math.sin(z / 19 + 1) + .55 * this.hol) * grow(z); this.H *= .22 + .78 * this.life; this.peel = 6.6 + .7 * Math.sin(z / 38 + 2) + 1.1 * this.hol; this.fall = Math.sqrt(2 * this.H / 9.81); this.reach = this.fall * this.peel; }
+  // the base grows, the wobble stays small so the lowest wave past 2 km is still 5.3 m or more
+  set() { const z = this.zb; this.hol = hollow(z) * this.life; this.hollowing = hollow(z + 1) - this.hol; this.H = 3.1 * grow(z) + .19 * Math.sin(z / 47) + .11 * Math.sin(z / 19 + 1) + .55 * this.hol * grow(z); this.H *= .22 + .78 * this.life; this.peel = 6.6 + .7 * Math.sin(z / 38 + 2) + 1.1 * this.hol; this.fall = Math.sqrt(2 * this.H / 9.81); this.reach = this.fall * this.peel; }
   /** The buoy i in this wave: y is the face height under it. */
   buoy(i) { const b = buoyAt(i); return { ...b, y: this.height(b.x, b.z) }; }
   step(dt) { this.t += dt; if (this.ending) this.life = Math.max(0, this.life - dt / 3.5);   // the time is up: the wave lies down

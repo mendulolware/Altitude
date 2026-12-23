@@ -32,7 +32,7 @@ export class SurfRig extends Rig {
       const solve = k => { this.limb('thigh_' + n, 'shin_' + n, an, ankle, kn.clone().applyQuaternion(tilt).lerp(v(1.0, .8, .3).applyQuaternion(bq), k), this.hint); const p = this.b['shin_' + n].dp.clone().sub(this.board.p).applyQuaternion(free); return p.y - deck(clamp(p.z, -.8, .9)) - .075; };
       const ready = sx < 0 ? 0 : s.knee.to(sim.air && sim.vy < 0 || lt < .6 ? .62 : 0, dt);   // the back knee is already lifted when the board touches down, so it never has to jump there
       // Newton steps from the current lift, not a bisection: a bisection jumps when the clearance crosses zero, a Newton step moves only as far as the deficit.
-      let kk = ready, r = solve(kk); for (let i = 0; i < 4 && r < 0; i++) { const g = (solve(Math.min(1, kk + .02)) - r) / .02; kk = clamp(kk - r / Math.max(g, .1), ready, 1); r = solve(kk); }
+      let kk = ready, r = solve(kk); for (let i = 0; i < 4 && r < 0; i++) { const g = (solve(Math.min(1, kk + .02)) - r) / .02; kk = clamp(kk - r / Math.max(g, .1), ready, 1); r = solve(kk); } (globalThis.KD ||= []).push(sx + ' ' + ready.toFixed(3) + ' ' + kk.toFixed(3) + ' ' + r.toFixed(3));
     }
     // --- arms: low and wide, winding up with the shoulders; in the tube the front hand points the way and the back hand strokes the wall
     const mid = rz(lean * .45), turn = clamp(lead * 1.4, -1, 1), wide = 1 - .25 * deep;
