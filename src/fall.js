@@ -33,10 +33,10 @@ export class Fall {
   /** Which way the chest and the hips face, so knees and elbows only fold the way they can. */
   front(a, b, up, down) { const P = this.p; return P[a].p.clone().sub(P[b].p).cross(P[up].p.clone().sub(P[down].p)).normalize(); }
   step(dt, sim) {
-    this.acc = Math.min(this.acc + dt, .1); const P = this.p, d = v(), n = v();
+    this.acc = Math.min(this.acc + dt, .1); this.fresh = this.acc >= H; const P = this.p, d = v(), n = v();
     while (this.acc >= H) {
       this.acc -= H; this.t += H; let cx = 0, cz = 0, m = 0; const calm = Math.exp(-(this.t > 1.2 ? 2.2 : .25) * H);
-      for (const k in P) { const q = P[k]; d.copy(q.p).sub(q.o).multiplyScalar(calm); q.o.copy(q.p); q.p.add(d); q.p.y -= G * H * H; cx += q.p.x / q.w; cz += q.p.z / q.w; m += 1 / q.w; }
+      for (const k in P) { const q = P[k]; (q.l ||= v()).copy(q.p); d.copy(q.p).sub(q.o).multiplyScalar(calm); q.o.copy(q.p); q.p.add(d); q.p.y -= G * H * H; cx += q.p.x / q.w; cz += q.p.z / q.w; m += 1 / q.w; }
       const sx = (sim.x - cx / m) * 5 * H, sz = (sim.z - cz / m) * 5 * H;   // stays with the run the clock and the camera follow
       for (const k in P) { const q = P[k]; q.p.x += sx; q.p.z += sz; q.o.x += sx * .5; q.o.z += sz * .5; }
       for (let i = 0; i < 10; i++) {
@@ -59,19 +59,19 @@ export class Fall {
   hinge(a, b, c, f, min) { const x = b.p.clone().sub(a.p.clone().lerp(c.p, .5)).dot(f); if (x >= min) return; const k = (min - x) * .35; b.p.addScaledVector(f, k); a.p.addScaledVector(f, -k * .4); c.p.addScaledVector(f, -k * .4); }
   /** Hangs the skeleton on the joints. */
   wear() {
-    const g = this.rig, B = g.b, inv = g.root.matrix.clone().compose(g.root.position, g.root.quaternion, v(1, 1, 1)).invert(), L = {}; for (const k in this.p) L[k] = this.p[k].p.clone().applyMatrix4(inv); const to = (a, b) => L[b].clone().sub(L[a]);
+    const g = this.rig, B = g.b, inv = g.root.matrix.clone().compose(g.root.position, g.root.quaternion, v(1, 1, 1)).invert(), L = {}; for (const k in this.p) { const q = this.p[k]; L[k] = (q.l ? q.l.clone().lerp(q.p, this.acc / H) : q.p.clone()).applyMatrix4(inv); } const to = (a, b) => L[b].clone().sub(L[a]);
     B.pelvis.dp.copy(L.pelvis); g.aim('pelvis', B.chest.p.clone().sub(B.pelvis.p), X, to('pelvis', 'chest'), to('thighR', 'thighL')); g.aim('chest', B.neck.p.clone().sub(B.chest.p), X, to('chest', 'neck'), to('uparmR', 'uparmL'));
     g.child('spine', 'pelvis', B.pelvis.dq.clone().slerp(B.chest.dq, .5)); g.child('chest', 'spine', B.chest.dq.clone()); g.aim('head', v(0, .08, .01).add(B.head.p).sub(B.neck.p), X, to('neck', 'head'), to('uparmR', 'uparmL')); g.child('neck', 'chest', B.chest.dq.clone().slerp(B.head.dq, .5)); g.child('head', 'neck', B.head.dq.clone());
     const mid = (n, a, b, c) => L[b + n].clone().sub(L[a + n].clone().lerp(L[c + n], .5)), across_ = to('uparmR', 'uparmL').normalize();
     for (const [n, sx] of [['L', 1], ['R', -1]]) { const an = v(sx * .14, .17, 0), ft = B['foot_' + n]; g.child('thigh_' + n, 'pelvis'); const e = g.limb('thigh_' + n, 'shin_' + n, an, L['foot' + n], mid(n, 'thigh', 'shin', 'foot'), g.hint); ft.dq.copy(B['shin_' + n].dq); ft.dp.copy(ft.p).sub(an).applyQuaternion(ft.dq).add(e); }
-    const body = g.solids(); let other = [];
+    const body = g.solids(); body[0][2] = .165; let other = [];
     for (const [n, sx] of [['L', 1], ['R', -1]]) {
       const hd = B['hand_' + n], b0 = B['foarm_' + n], up = B['uparm_' + n], fore = hd.p.clone().sub(b0.p), wl = fore.length() - .075, wr = b0.p.clone().addScaledVector(fore, wl / fore.length()), T = L['hand' + n].clone().addScaledVector(to('foarm' + n, 'hand' + n).normalize(), -.075), pd = to('hand' + n, 'tip' + n).normalize(), out = across_.clone().multiplyScalar(sx), off = v(); let w, fd;
       for (let i = 0; i < 5; i++) {   // what the weights left touching is cleared by the same rule the skiing racer uses
         const t = T.clone().add(off); g.shoulder(n, sx, t); w = g.limb('uparm_' + n, 'foarm_' + n, wr, t, mid(n, 'uparm', 'foarm', 'hand'), g.elbow[n]); fd = w.clone().sub(b0.dp).normalize();
         const fist = w.clone().addScaledVector(fd, .075), all = [...body, ...other, [up.dp.clone().lerp(b0.dp, .1), b0.dp.clone(), .058, true]], go = g.clear(all, fist, pd, out, fd, -.99, .95); if (i === 2 || i === 4) g.free(all, fist, pd, out, fd, -.99, .95); if (go.length() < .002) break; off.add(go.clampLength(0, .08));
       }
-      hd.dp.copy(w).addScaledVector(fd, .075); g.aim('hand_' + n, v(0, -1, 0), v(0, 0, 1), pd, fd); B['pole_' + n].dp.copy(hd.dp); g.aim('pole_' + n, v(0, -1, 0), v(sx, 0, 0), pd, across(pd, out)); { const m = g.root.matrix.clone().compose(g.root.position, g.root.quaternion, v(1, 1, 1)); for (const [q, at] of [[this.p['hand' + n], hd.dp.clone()], [this.p['tip' + n], hd.dp.clone().add(pd)]]) { const s = at.applyMatrix4(m).sub(q.p).multiplyScalar(.5); q.p.add(s); q.o.add(s); } }   // and handed back, so the next step starts clear
+      hd.dp.copy(w).addScaledVector(fd, .075); g.aim('hand_' + n, v(0, -1, 0), v(0, 0, 1), pd, fd); B['pole_' + n].dp.copy(hd.dp); g.aim('pole_' + n, v(0, -1, 0), v(sx, 0, 0), pd, across(pd, out)); if (this.fresh) for (const [k, at] of [['hand' + n, hd.dp.clone()], ['tip' + n, hd.dp.clone().add(pd)]]) { const q = this.p[k], s = at.sub(L[k]).applyQuaternion(g.root.quaternion).multiplyScalar(.5); q.p.add(s); q.o.add(s); q.l?.add(s); }   // and handed back, so the next step starts clear
       other = [[up.dp.clone(), b0.dp.clone(), .055], [b0.dp.clone(), hd.dp.clone(), .055]];
     }
   }

@@ -66,7 +66,7 @@ function events() {
 // ---------- the second player ----------
 function palEvents() {
   const s = pal.sim; for (const { type, v } of s.events) {
-    pal.seen(type); if (type === 'crash') { say('Claude fell', 'pal'); for (let i = 0; i < 120; i++) snow(2.2, .4, s); } else if (type === 'land' && v.vn > 2.5) { for (let i = 0; i < 40; i++) snow(1.4, .3, s); if (v.name) say(`Claude: ${v.name}, +${v.points.toLocaleString('en')}`, 'pal'); } else if (type === 'up') { them.snap = true; endTrack(them); } else if (type === 'finish') duel();
+    pal.seen(type); if (type === 'crash') { say('Claude fell', 'pal'); for (let i = 0; i < 120; i++) snow(2.2, .4, s); } else if (type === 'land' && v.vn > 2.5) { for (let i = 0; i < 40; i++) snow(1.4, .3, s); if (v.name) say(`Claude: ${v.name}, +${v.points.toLocaleString('en')}`, 'pal'); } else if (type === 'up') { them.snap = true; endTrack(them); for (let i = 0; i < 160; i++) snow(1.2, .8, s); } else if (type === 'finish') duel();
   } s.events.length = 0;
 }
 function duel() {
@@ -86,9 +86,9 @@ function finish(t) {
 const R = () => Math.random() - .5;
 function snow(pow, a, sim = me.sim) { const c = Math.cos(sim.yaw), s = Math.sin(sim.yaw), o = R() * .7, l = R() * 1.6; S.puff(sim.x + c * o + s * l, sim.y + .05, sim.z - s * o + c * l, sim.vx * .45 + R() * 3.2 * pow, Math.random() * 2.6 * pow, sim.vz * .45 + R() * 3.2 * pow, .10 + Math.random() * .30, a * Math.random(), .5 + Math.random() * .9); }
 function spray(dt, sim = me.sim) {
-  if (sim.air || sim.state === 'ready' || sim.speed < 2) return; const v = sim.speed, k = Math.min(1, Math.abs(sim.lat) / 22) * .9 + Math.min(1, Math.abs(sim.skid) * 2.2) + sim.brake * 1.2 + sim.off * .8 + (sim.state === 'crash' ? 1 : 0), n = Math.min(sim.brake > .5 ? 38 : 26, (k * v * 1.5 + v * .05) * dt * 26), sd = Math.sign(sim.edge) || 1, c = Math.cos(sim.yaw), s = Math.sin(sim.yaw);
+  if (sim.air || sim.state === 'ready' || sim.speed < 2) return; const v = sim.speed, k = Math.min(1, Math.abs(sim.lat) / 22) * .9 + Math.min(1, Math.abs(sim.skid) * 2.2) + sim.brake * 1.2 + sim.off * .8 + (sim.state === 'crash' ? .45 : 0), n = Math.min(sim.brake > .5 ? 38 : 26, (k * v * 1.5 + v * .05) * dt * 26), sd = Math.sign(sim.edge) || 1, c = Math.cos(sim.yaw), s = Math.sin(sim.yaw);
   for (let i = 0; i < n || Math.random() < n - i; i++) { if (i > 40) break; const l = -.75 + Math.random() * 1.2, o = sd * (.12 + Math.random() * .16), stop = sim.brake > .5 || sim.state === 'crash', out = stop ? (Math.random() - .5) * (3 + v * .55) : sd * (.6 + Math.random() * 2.6) * k * (.5 + v * .06), f = stop ? .95 + Math.random() * .85 : .42 + Math.random() * .3;   // a hockey stop throws a fan ahead of the skis
-    S.puff(sim.x + c * o + s * l, sim.y + .04, sim.z - s * o + c * l, sim.vx * f + c * out + R(), .4 + Math.random() * (.8 + v * (stop ? .22 : .058)) * k, sim.vz * f - s * out + R(), .05 + (stop ? Math.random() ** 2.2 * .55 : Math.random() * .27), (stop ? .62 : .30) + (stop ? .38 : .45) * Math.random(), (stop ? .5 : .30) + Math.random() * .75); }
+    S.puff(sim.x + c * o + s * l, sim.y + .04, sim.z - s * o + c * l, sim.vx * f + c * out + R(), .4 + Math.random() * (.8 + v * (sim.state === 'crash' ? .10 : stop ? .22 : .058)) * (stop ? Math.min(1, k) : k), sim.vz * f - s * out + R(), .05 + (stop ? Math.random() ** 2.2 * .55 : Math.random() * .27), (stop ? .62 : .30) + (stop ? .38 : .45) * Math.random(), (stop ? .5 : .30) + Math.random() * .75); }
 }
 const NIL = { x: 0, z: 0, rx: 0, rz: 0, w: 1e-6, up: -9 };
 function endTrack({ track: t }) { for (const i of [0, 1]) { const p = t[i]; if (p) S.track(p, { ...p, x: p.x - p.rz * .7, z: p.z + p.rx * .7, w: .02 }); t[i] = null; } }   // where the body stopped, the trough closes
