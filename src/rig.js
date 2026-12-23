@@ -138,8 +138,9 @@ root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.r
         if (k && !i) { const c = ch; thread = v(sx * (TUCK.pit[0] + .20 * wide), TUCK.pit[1], TUCK.pit[2]).applyQuaternion(c.dq).add(c.dp).sub(fist).normalize(); pd.lerp(thread, k).normalize(); }
         const own = [this.b['uparm_' + n].dp.clone().lerp(b0.dp, .20 * (1 - pad) * Math.min(1, tk * 2.5)), b0.dp.clone(), lerp(.060, .050 + .005 * pad, Math.min(1, tk * 2.5)), true]; all = [...solids, own]; lim = lerp(-.80, -.94, Math.min(1, tk * 2.5)); const go = this.clear(all, fist, pd, out, fd, lim); if (i === 3 || i === 6) this.free(all, fist, pd, out, fd, lim); if (go.length() < .002) break; off.add(go.applyQuaternion(midI).clampLength(0, .10));
       }
-      if (this.depth(all, fist, pd, out) > .012) { this.clear(all, fist, want, out, fd, lim); this.free(all, fist, want, out, fd, lim); if (this.depth(all, fist, want, out) < this.depth(all, fist, pd, out) * .5) pd.copy(want); }   // trapped on the wrong side of the arm: start again from where the pole belongs
-      if (was) { const from = was.clone().applyQuaternion(mid), g = from.angleTo(pd), top = 14 * dt; if (g > top && dt) pd.copy(from.applyAxisAngle(v().crossVectors(from, pd).normalize(), top)); }   // no wrist snaps
+      const c = want.clone(); this.clear(all, fist, c, out, fd, lim); if (this.depth(all, fist, c, out) > .012) this.free(all, fist, c, out, fd, lim); const dc = this.depth(all, fist, c, out), dp = this.depth(all, fist, pd, out);
+      if (dp > .012 ? dc < dp * .5 : dc < .012 && !k && c.angleTo(want) + .15 < pd.angleTo(want)) pd.copy(c);   // trapped on the wrong side of the arm, or free but pointing the wrong way: start again from where the pole belongs
+      if (was) { const from = was.clone().applyQuaternion(mid), g = from.angleTo(pd), top = 14 * dt; if (g > .5 && !k) pd.addScaledVector(out, .45).normalize(); if (g > top && dt) pd.copy(from.applyAxisAngle(v().crossVectors(from, pd).normalize(), top)); }   // no wrist snaps; a long swing goes out around the arm (.45 aims .42 rad wide, so it must let go above that)
       this.aimed[n] = pd.clone().applyQuaternion(midI);
       hd.dp.copy(w).addScaledVector(fd, .075); this.aim('hand_' + n, v(0, -1, 0), v(0, 0, 1), pd, fd);
       this.b['pole_' + n].dp.copy(hd.dp); this.aim('pole_' + n, v(0, -1, 0), v(sx, 0, 0), pd, across(pd, out));

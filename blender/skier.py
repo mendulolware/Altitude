@@ -76,7 +76,7 @@ def goggle_frame(P):
     o=smax(np.abs(r-.118)-.014,np.maximum(np.abs(z+.002)-hz,np.maximum(P[:,1]+.02,x-.102)),.012)
     return smax(o,-(np.maximum(np.abs(z+.002)-hz+.010,np.maximum(x-.088,.118-r))),.004)
 def strap(P):
-    h=smin(ell(P,H+V(0,.012,0),(.122,.150,.128)),ell(P,H+V(0,.055,-.055),(.108,.098,.085)),.04)
+    h=smin(smin(ell(P,H+V(0,.012,0),(.122,.150,.128)),ell(P,H+V(0,.055,-.055),(.108,.098,.085)),.04),cone(absx(P),H+V(.098,.015,-.05),H+V(.092,.0,-.095),.036,.030),.03)   # the helmet with its ears, or the shell swallows the strap
     zc=H[2]-.02+(P[:,1]-H[1])*.10
     b=smax(np.abs(h-.003)-.0028,np.maximum(np.abs(P[:,2]-zc)-.0195,-(P[:,1]+.055)),.002)
     clip=np.maximum(np.abs(h-.005)-.004,np.maximum(np.abs(P[:,2]-zc)-.023,np.abs(P[:,1]-H[1]-.145)-.0+(-.02)));return smin(b,clip,.002)
@@ -253,8 +253,8 @@ def part(name,f,lo,hi,vh,vl,col,bone,det=None,dec=None,slot='shell',up=True):
     PARTS.append([h,l,col,bone,slot]);print(name,len(h.data.polygons),len(l.data.polygons),flush=True)
 part('suit',suit,(-.50,-.42,.25),(.50,.26,1.66),.0014,.0062,c_suit,'skin',suit_det,.62,slot='suit')
 part('bib',bib,(-.26,-.24,1.06),(.26,.26,1.60),.0014,.0036,c_bib,'skin',bib_det,.40,slot='cloth')
-for o in PARTS[-1][:2]:   # only the outer face of the bib and its edge
-    P=verts(o)-D;k=suit(P)<.0004;bm=bmesh.new();bm.from_mesh(o.data);bm.verts.ensure_lookup_table();bmesh.ops.delete(bm,geom=[v for v in bm.verts if k[v.index]],context='VERTS')
+for o in PARTS[-1][:2]:   # only the outer face of the bib and its edge, which runs on under the suit so its cut end never shows
+    P=verts(o)-D;s_=suit(P);k=np.where(trim(P)>-.010,s_<-.0058,s_<.0004);bm=bmesh.new();bm.from_mesh(o.data);bm.verts.ensure_lookup_table();bmesh.ops.delete(bm,geom=[v for v in bm.verts if k[v.index]],context='VERTS')
     left=set(bm.faces);isl=[]   # keep the bib, drop scraps that form on the inner arm
     while left:
         st=[left.pop()];c=set(st)
@@ -309,12 +309,13 @@ def spread(a,m,it):
         for ax,sh in((0,1),(0,-1),(1,1),(1,-1)):
             am=np.roll(m,sh,ax)&~m;a[am]=np.roll(a,sh,ax)[am];m|=am
     return a
-MASK=np.zeros((RES,RES),bool);col=np.zeros((RES*RES,3));rm=np.zeros((RES*RES,3));rm[:,0]=1;rm[:,1]=.7
+MASK=np.zeros((RES,RES),bool);col=np.tile(NIGHT,(RES*RES,1));PIT=np.zeros(RES*RES);rm=np.zeros((RES*RES,3));rm[:,0]=1;rm[:,1]=.7
 for h,l,f,_,_ in base:
     im=img('rest',RES,flt=True);bake([(h,l)],'EMIT',im,.012,margin=0,samples=1);a=get(im).reshape(-1,4);k=np.nonzero(a[:,3]>.5)[0];MASK.ravel()[k]=True
     c,r,m=f(a[k,:3].astype(float));col[k]=c;rm[k,1]=r;rm[k,2]=m;bpy.data.images.remove(im)
+    if l.name.startswith('suit'):PIT[k]=sstep(.115,.055,ln(absx(a[k,:3].astype(float))-J['sh']+V(0,0,.075)))   # the armpit opens when the arms reach forward: shade baked into the closed fold would show
 GAP=max(4,RES//340);ao=spread(get(AO)[:,:,0],MASK[::2,::2]&MASK[1::2,::2]&MASK[::2,1::2]&MASK[1::2,1::2],GAP);ao=np.repeat(np.repeat(ao,2,0),2,1).ravel()
-nn_=get(N);put(N,spread(nn_,MASK,GAP));col=spread(col.reshape(RES,RES,3),MASK,GAP).reshape(-1,3);rm=spread(rm.reshape(RES,RES,3),MASK,GAP).reshape(-1,3)
+PIT=spread(PIT.reshape(RES,RES),MASK,GAP);ao=ao+(1-ao)*.9*PIT.ravel();nn_=get(N);nn_=nn_+(np.array([.5,.5,1,1])[:nn_.shape[-1]]-nn_)*PIT[:,:,None];put(N,spread(nn_,MASK,GAP));col=spread(col.reshape(RES,RES,3),MASK,GAP).reshape(-1,3);rm=spread(rm.reshape(RES,RES,3),MASK,GAP).reshape(-1,3)
 rm[:,0]=ao;col=np.clip(col,0,1)*(.55+.45*ao)[:,None]
 srgb=np.where(col<.0031308,col*12.92,1.055*col**(1/2.4)-.055)
 C=img('skier_c',RES,color=True);put(C,np.concatenate([srgb,np.ones((RES*RES,1))],1))
