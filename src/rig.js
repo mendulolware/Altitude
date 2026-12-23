@@ -131,13 +131,14 @@ root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.r
       const wide = 4 * k * (1 - k); if (k) { T.lerp(v(sx * TUCK.hand[0], TUCK.hand[1], TUCK.hand[2]).applyQuaternion(ch.dq).add(ch.dp), k).addScaledVector(out, .20 * wide); hint.lerp(v(sx * TUCK.elbow[0], TUCK.elbow[1], TUCK.elbow[2]).applyQuaternion(ch.dq), k); }
       if (this.fp && !done) T.set(sx * (.28 - .11 * tuck), -.29 + .06 * tuck, .43).add(this.b.head.dp);   // seen through the goggles, hands are held out where the racer can see them
       // Ease the wrist, then let the solids have the last word; what the wrist cannot give, the arm does.
-      const was = this.aimed[n], ease = 1 - Math.exp(-26 * dt), off = this.shift[n].multiplyScalar(Math.exp(-6 * dt)); if (was) pd.lerp(was.clone().applyQuaternion(mid), 1 - ease).normalize(); let w, fd;
+      const was = this.aimed[n], want = pd.clone(), ease = 1 - Math.exp(-26 * dt), off = this.shift[n].multiplyScalar(Math.exp(-6 * dt)); if (was) pd.lerp(was.clone().applyQuaternion(mid), 1 - ease).normalize(); let w, fd, fist, all, lim;
       let thread = null; for (let i = 0; i < 7; i++) {
         const to = T.clone().add(off.clone().applyQuaternion(mid)); this.shoulder(n, sx, to);
-        w = this.limb('uparm_' + n, 'foarm_' + n, wr, to, hint, this.elbow[n]); fd = w.clone().sub(b0.dp).normalize(); const fist = w.clone().addScaledVector(fd, .075);
+        w = this.limb('uparm_' + n, 'foarm_' + n, wr, to, hint, this.elbow[n]); fd = w.clone().sub(b0.dp).normalize(); fist = w.clone().addScaledVector(fd, .075);
         if (k && !i) { const c = ch; thread = v(sx * (TUCK.pit[0] + .20 * wide), TUCK.pit[1], TUCK.pit[2]).applyQuaternion(c.dq).add(c.dp).sub(fist).normalize(); pd.lerp(thread, k).normalize(); }
-        const own = [this.b['uparm_' + n].dp.clone().lerp(b0.dp, .20 * (1 - pad) * Math.min(1, tk * 2.5)), b0.dp.clone(), lerp(.060, .050 + .005 * pad, Math.min(1, tk * 2.5)), true], all = [...solids, own], lim = lerp(-.80, -.94, Math.min(1, tk * 2.5)), go = this.clear(all, fist, pd, out, fd, lim); if (i === 3 || i === 6) this.free(all, fist, pd, out, fd, lim); if (go.length() < .002) break; off.add(go.applyQuaternion(midI).clampLength(0, .10));
+        const own = [this.b['uparm_' + n].dp.clone().lerp(b0.dp, .20 * (1 - pad) * Math.min(1, tk * 2.5)), b0.dp.clone(), lerp(.060, .050 + .005 * pad, Math.min(1, tk * 2.5)), true]; all = [...solids, own]; lim = lerp(-.80, -.94, Math.min(1, tk * 2.5)); const go = this.clear(all, fist, pd, out, fd, lim); if (i === 3 || i === 6) this.free(all, fist, pd, out, fd, lim); if (go.length() < .002) break; off.add(go.applyQuaternion(midI).clampLength(0, .10));
       }
+      if (this.depth(all, fist, pd, out) > .012) { this.clear(all, fist, want, out, fd, lim); this.free(all, fist, want, out, fd, lim); if (this.depth(all, fist, want, out) < this.depth(all, fist, pd, out) * .5) pd.copy(want); }   // trapped on the wrong side of the arm: start again from where the pole belongs
       if (was) { const from = was.clone().applyQuaternion(mid), g = from.angleTo(pd), top = 14 * dt; if (g > top && dt) pd.copy(from.applyAxisAngle(v().crossVectors(from, pd).normalize(), top)); }   // no wrist snaps
       this.aimed[n] = pd.clone().applyQuaternion(midI);
       hd.dp.copy(w).addScaledVector(fd, .075); this.aim('hand_' + n, v(0, -1, 0), v(0, 0, 1), pd, fd);
