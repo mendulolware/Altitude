@@ -2,11 +2,13 @@
 
 <img src="docs/brand/logo.svg" alt="Cold Smoke Games" width="420">
 
-An extreme sports game by **Cold Smoke Games** that runs in the browser. Drop 930 m down a 2.6 km alpine course, carve 38 gates, and throw flips, spins and grabs off nine jumps.
+An extreme sports game by **Cold Smoke Games** that runs in the browser. Ski: drop 930 m down a 2.6 km alpine course, carve 38 gates, and throw flips, spins and grabs off nine jumps. Surf: ride one 760 m reef break under snowy mountains, get barrelled in four hollow sections, and launch off the lip.
 
 ![Carving through the course](docs/carve.jpg)
 
 ![Backflip off a jump](docs/backflip.jpg)
+
+![Tucked under the lip in a barrel](docs/barrel.jpg)
 
 ## Play
 
@@ -19,7 +21,9 @@ npm start
 
 Then open http://localhost:4173. The build also writes `dist/Fall Line.html`, a single file that runs offline by double click.
 
-| Key | On snow | In the air |
+Pick Ski or Surf on the lift ticket.
+
+| Ski | On snow | In the air |
 |---|---|---|
 | ← → | Carve | With Space: spin |
 | ↑ | Tuck | With Space: frontflip |
@@ -28,7 +32,18 @@ Then open http://localhost:4173. The build also writes `dist/Fall Line.html`, a 
 | Shift | | Grab |
 | C / R / Esc / M | Helmet view, restart, pause, mute | |
 
-A missed gate costs 2 seconds. Landed tricks score Style, and each different element in one jump multiplies the score. Land upside down or sideways and you fall.
+| Surf | On the wave | In the air |
+|---|---|---|
+| ← → | Turn up the face and back down | With Space: spin |
+| ↑ | Pump for speed | With Space: frontflip |
+| ↓ | Stall, to let the barrel catch you | With Space: backflip |
+| Space | Hold, then release at the lip to launch | Hold to rotate, let go to land |
+| Shift | | Grab your rail |
+| C / R / Esc / M | Rider view, restart, pause, mute | |
+
+Skiing: a missed gate costs 2 seconds. Landed tricks score Style, and each different element in one jump multiplies the score. Land upside down or sideways and you fall.
+
+Surfing: each ride is judged out of ten. Barrels pay most, the longer the better; airs and hard turns near the lip come next. Linking moves raises a multiplier. Stay ahead of the white water.
 
 ## How it works
 
@@ -36,13 +51,14 @@ A missed gate costs 2 seconds. Landed tricks score Style, and each different ele
 - `src/rig.js`: poses the skeleton from those forces with springs and inverse kinematics. There are no animation clips.
 - `src/world.js`: the mountain as one height function shared by physics, rendering and props.
 - `src/scene.js`: three.js rendering, including the snow, cloth and mountain shaders.
-- `src/partner.js`: a second skier that follows orders through `window.partner`.
-- `blender/`: every model, written as Blender 5.3 Python scripts. The racer is sculpted as signed distance fields and baked to one texture set. The mountains come from `terrain.mjs`, an erosion simulation.
+- `src/surf/`: the surfing. `wave.js` is the breaking wave as one function, used by the ride (`physics.js`) and repeated in the water shaders (`ocean.js`); a test checks that the two agree. `splash.js` is the water in the air and `rig.js` poses the surfer.
+- `src/partner.js`: a second skier that follows orders through `window.partner` (skiing only).
+- `blender/`: every model, written as Blender 5.3 Python scripts. The riders are sculpted as signed distance fields and baked to one texture set. The mountains come from `terrain.mjs`, an erosion simulation.
 
 ## Test
 
 ```
-npm test            # physics, scoring and the second skier
+npm test            # physics and scoring in both sports, and the second skier
 npm run test:play   # plays the built game in Chrome or Edge with real key presses (Windows)
 ```
 
@@ -51,7 +67,7 @@ npm run test:play   # plays the built game in Chrome or Edge with real key press
 The finished models are in `assets/`, so you only need this to change them. `run.sh` expects Blender 5.3 at its default Windows path, and the bakes need an NVIDIA RTX card.
 
 ```
-sh run.sh skier
+sh run.sh skier; WHO=surfer sh run.sh skier; sh run.sh board
 for i in 0 1 2; do ONE=$i sh run.sh rocks; done; sh run.sh rocks_join
 sh run.sh trees; sh run.sh props
 node blender/terrain.mjs shots/terrain && sh run.sh mountains

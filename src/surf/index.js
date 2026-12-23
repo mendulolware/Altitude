@@ -1,0 +1,87 @@
+// The surfing half of the game: one ride on one wave, judged out of ten. main.js hands over the frame while this sport is picked.
+import * as THREE from 'three';
+import { Surf, surfer, DT } from './physics.js';
+import { SurfRig } from './rig.js';
+import { sst, LEN, TUBES } from './wave.js';
+import { SUN } from '../scene.js'; import surferGLB from '../../assets/surfer.glb'; import boardGLB from '../../assets/board.glb';
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), R = () => Math.random() - .5, KM = 3.6;
+const store = { get() { try { return +localStorage.getItem('fall-line-surf') || 0; } catch { return 0; } }, set(v) { try { localStorage.setItem('fall-line-surf', v); } catch { /* private mode: kept for this visit only */ } } };
+let best = store.get();
+const showBest = $ => { $('#wbest').textContent = best ? best.toFixed(1) : 'None yet'; }, wob = z => 9 * Math.sin(z / 95) + 4 * Math.sin(z / 37 + 1);
+/** The break seen from above, for the ticket and for the line at the side of the screen: the curl's path, widened where it throws. */
+export function printReef($) {
+  const line = (x0, y0, h, k, a = 0, b = LEN) => { let d = ''; for (let i = 0; i <= 60; i++) { const z = a + (b - a) * i / 60; d += `${i ? 'L' : 'M'}${(x0 + wob(z) * k).toFixed(1)} ${(y0 + h * z / LEN).toFixed(1)}`; } return d; };
+  let c = ''; for (let i = 0; i < 9; i++) c += `<path d="${line(6 + i * 18, -20, 280, .5 + i * .17)}" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width=".8"/>`; const tubes = f => TUBES.map(([z, w]) => f(z - w * .75, z + w * .75)).join('');
+  $('#reef').innerHTML = c + `<path d="${line(76, 8, 224, 1.5)}" fill="none" stroke="#fff" stroke-width="5"/>` + tubes((a, b) => `<path d="${line(76, 8, 224, 1.5, a, b)}" fill="none" stroke="#fff" stroke-width="17" stroke-linecap="round"/><path d="${line(76, 8, 224, 1.5, a, b)}" fill="none" stroke="var(--y)" stroke-width="11" stroke-linecap="round"/>`);
+  $('#wline svg').innerHTML = `<path class="b" d="${line(30, 10, 580, 1)}"/>` + tubes((a, b) => `<path class="t" d="${line(30, 10, 580, 1, a, b)}"/><path class="u" d="${line(30, 10, 580, 1, a, b)}"/>`) + `<path class="p" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" d="${line(30, 10, 580, 1)}"/><path class="m" d="M-11 -9L11 -9L0 9Z"/>`;
+  $('#wlen').textContent = LEN + ' m'; $('#wface').textContent = '3\u20134 m'; $('#wtubes').textContent = TUBES.length; showBest($);
+}
+export async function createSurf({ S, $, say, audio, setMode, calm }) {
+  const model = await loadRider(S);
+  const sim = new Surf(), W = sim.wave, sea = S.sea, root = model.root, rig = new SurfRig(root, model.sole), rq = new THREE.Quaternion(), board = model.board; sea.group.add(root, board);
+  let acc = 0, clock = 0, count = 0, countT = 0, endT = 0, snap = true, camSnap = true, view = 0, shake = 0, fov = 58, roll = 0, wipe = 0, orbit = null, inside = 0; const camP = new THREE.Vector3(), camL = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tmp = new THREE.Vector3();
+  const mist = (x, y, z, vx, vy, vz, size, a, t) => S.puff(x, y, z, vx, vy, vz, size, a, t);
+  const splash = (n, pow) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, q = (1 + 3.4 * Math.random()) * pow; sea.fan.drop(sim.x + Math.cos(a) * .3, sim.y + .05, sim.z + Math.sin(a) * .5, sim.vx * .4 + Math.cos(a) * q, 1 + Math.random() * 4.6 * pow, sim.vz * .6 + Math.sin(a) * q, .0025 + .008 * Math.random() ** 3, .8, .5 + Math.random() * .7); if (i % 9 === 0) mist(sim.x + R(), sim.y + .1, sim.z + R(), sim.vx * .4 + R() * 3, 1 + Math.random() * 2 * pow, sim.vz * .6 + R() * 3, .15 + Math.random() * .3, .22, .5 + Math.random() * .6); } };
+  function ride() { sim.reset(); sea.cut(); snap = camSnap = true; count = 3; countT = acc = endT = 0; say('3'); audio.tone(520, .12, .25); }
+  function events() {
+    for (const { type, v } of sim.events.splice(0)) {
+      if (type === 'move') { say(`${v.name}, +${v.points.toLocaleString('en')}`); audio.tone(660 + 110 * v.combo, .16, .14); } else if (type === 'launch') { splash(320, 1.1); audio.hit(1600, .35, .4); } else if (type === 'land') { splash(380, .9); shake = Math.min(1, v.vn / 10); audio.hit(140, .4, .8, 'lowpass'); audio.hit(1500, .4, .3); }
+      else if (type === 'crash') { say(v, 'bad'); splash(700, 1.5); shake = 1; audio.hit(90, 1.2, 1.2, 'lowpass'); audio.hit(900, 1.1, .6); } else if (type === 'up') { snap = camSnap = true; sea.cut(); } else if (type === 'finish') { endT = 2.6; audio.tone(660, .25, .25); setTimeout(() => audio.tone(990, .5, .25), 160); result(v); }
+    }
+  }
+  function result(v) {
+    const nb = v > best, tubes = sim.tubes; $('#stampT').textContent = v.toFixed(1); $('#stampN').textContent = nb ? 'New best' : v === best ? 'Level with your best' : `${(best - v).toFixed(1)} off your best`; $('#duel').hidden = true;
+    $('#res').textContent = `${tubes ? `${tubes} ${tubes > 1 ? 'barrels' : 'barrel'}, longest ${sim.tubeBest.toFixed(1)} s. ` : ''}${sim.bestMove ? `Best move: ${sim.bestMove.name.toLowerCase()}. ` : ''}Top speed ${Math.round(sim.top * KM)} km/h${sim.falls ? `, ${sim.falls} ${sim.falls > 1 ? 'wipeouts' : 'wipeout'}` : ''}.`; if (nb) { best = v; store.set(v); showBest($); }
+  }
+  let shownK = -1, shownM = '';
+  function hud() {
+    const k = Math.round(sim.speed * KM); if (k !== shownK) $('#kmh').textContent = shownK = k; const m = `${sim.mark.toFixed(1)}|${sim.combo}|${sim.style}|${(sim.inTube ? sim.tubeT : sim.tubeBest).toFixed(1)}`; if (m !== shownM) { shownM = m; $('#mark').textContent = sim.mark.toFixed(1); $('#combo').textContent = sim.combo > 1 && sim.comboT > 0 ? '\u00d7' + sim.combo : ''; $('#pts').textContent = sim.style.toLocaleString('en'); $('#tubeT').textContent = (sim.inTube ? sim.tubeT : sim.tubeBest).toFixed(1) + ' s'; }
+    $('#blade').style.rotate = (calm.matches ? 0 : sim.edge * 13).toFixed(2) + 'deg'; const u = clamp(W.zb / LEN, 0, 1); $('#wline .m').setAttribute('transform', `translate(${(30 + wob(u * LEN)).toFixed(1)} ${(10 + 580 * u).toFixed(1)})`); $('#wline .p').style.strokeDashoffset = 1 - u; $('#wline>span').textContent = Math.max(0, Math.round(LEN - W.zb)) + ' m';
+  }
+  /** Water thrown by the rail: a sheet from the outside edge, with loose drops torn off it. */
+  function spray(dt) {
+    const c = Math.cos(sim.yaw), s = Math.sin(sim.yaw), n = W.normal(sim.x, sim.z, []), wet = !sim.inTube && !sim.air && (sim.state === 'run' || sim.state === 'done'), k = wet ? clamp((Math.abs(sim.lat) - 3) / 13, 0, 1.25) * clamp((sim.rel - 3) / 6, 0, 1.3) + sim.brake * .45 * clamp(sim.rel / 9, 0, 1) : 0, sd = -(Math.sign(sim.edge) || 1), side = [c * sd, 0, -s * sd], dn = side[0] * n[0] + side[2] * n[2], l = -.42, tl = Math.hypot(side[0] - n[0] * dn, n[1] * dn, side[2] - n[2] * dn) || 1, o = .20 / tl; let f = null;   // 20 cm along the water, not along the horizon: on a steep face those are far apart
+
+    if (k > .10) { const x = sim.x + (side[0] - n[0] * dn) * o + s * l, z = sim.z + (side[2] - n[2] * dn) * o + c * l, v = 1.6 + 5.2 * k; f = { x, y: W.height(x, z) + .01, z, vx: side[0] * v * .72 + (sim.vx - W.flow(x, z)) * .30 + n[0] * v * .45, vy: v * (.62 - dn * .35), vz: side[2] * v * .72 + sim.vz * .42 + n[2] * v * .3, k: .35 + k }; }
+    sea.fan.step(dt, W, f); if (f) for (let m = 420 * k * dt; m > 0 && Math.random() < m; m--) { const q = .35 + Math.random() * .85, b = Math.random() ** 3; sea.fan.drop(f.x, f.y, f.z, f.vx * q + R() * 1.6, f.vy * q * 1.1 + R(), f.vz * q + R() * 1.6, .0025 + .007 * Math.random() ** 3 + .003 * b, .8, .5 + Math.random() * .6); }
+  }
+  function pose(dt) {
+    root.position.set(sim.x, sim.y, sim.z); const crash = sim.state === 'crash', n = tmp.set(...W.normal(sim.x, sim.z, [])).lerp(up, sim.air ? .75 : 0).normalize(), f = new THREE.Vector3(Math.sin(sim.yaw), 0, Math.cos(sim.yaw)); if (sim.air) f.y = clamp(sim.vy * .07, -.5, .5); f.addScaledVector(n, -f.dot(n)).normalize(); const x = new THREE.Vector3().crossVectors(n, f), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, n, f));
+    rq.slerp(q, snap ? 1 : 1 - Math.exp(-(sim.air ? 8 : 18) * dt)); root.quaternion.copy(rq); if (sim.flip && !crash) { const c = new THREE.Vector3(0, .55, 0).applyQuaternion(rq); root.position.add(c); root.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -sim.flip)); root.position.sub(new THREE.Vector3(0, .55, 0).applyQuaternion(root.quaternion)); }
+    rig.update(dt, sim); root.updateMatrixWorld(true); board.position.copy(rig.board.p).applyQuaternion(root.quaternion).add(root.position); board.quaternion.copy(root.quaternion).multiply(rig.board.q); board.updateMatrixWorld(true); model.light(W, root.position, snap ? 9 : dt); snap = false;
+  }
+  function camera(dt, mode, manual) {
+    const c = S.cam, play = mode === 'play' || mode === 'end'; if (manual && manual.cam) { const m = manual.cam; c.position.set(sim.x + m[0], sim.y + m[1], sim.z + m[2]); c.up.set(0, 1, 0); c.lookAt(sim.x + (m[3] || 0), sim.y + (m[4] ?? 1), sim.z + (m[5] || 0)); c.fov = m[6] || 45; c.updateProjectionMatrix(); return; }
+    shake *= Math.exp(-5 * dt); inside += ((sim.inTube ? 1 : 0) - inside) * (1 - Math.exp(-6 * dt)); if (mode !== 'end' && sim.state !== 'done') orbit = null; let want, look, f, r = 0;
+    if (mode === 'menu') { const a = calm.matches ? 0 : .08 * Math.sin(clock * .2), wide = innerWidth > 800; want = new THREE.Vector3(sim.x - 6.2, Math.max(1.35, sim.y + .6), sim.z + 5.2 + a * 8); look = new THREE.Vector3(sim.x + .6, sim.y + 1.05, sim.z - (wide ? 2.6 : 0)); f = 46; camSnap = true; }
+    else if (mode === 'end' || sim.state === 'done') { orbit ??= (camSnap = true, clock); const a = -.9 - (clock - orbit) * .10; want = new THREE.Vector3(sim.x + Math.sin(a) * 4.2, Math.max(sim.y, .2) + 1.3, sim.z + Math.cos(a) * 4.2); look = new THREE.Vector3(sim.x, sim.y + .9, sim.z); f = 48; }
+    else if (view === 1 && sim.state !== 'crash') { const h = rig.world('head'), y = Math.atan2(sim.vx - W.flow(sim.x, sim.z) * .5, Math.max(2, sim.vz)); want = h.add(new THREE.Vector3(Math.sin(y) * .16, .08, Math.cos(y) * .16)); look = want.clone().add(new THREE.Vector3(Math.sin(y) * 10, -1.6, Math.cos(y) * 10)); f = 88; r = -sim.edge * .25; }
+    else { const v = clamp(sim.rel, 0, 16), back = 3.9 + v * .05, k = inside; want = new THREE.Vector3(Math.min(sim.x - 2.3, -4.0 - 1.2 * W.hol), Math.max(1.45, sim.y * .62 + 1.35), Math.max(sim.z - back, Math.min(sim.z - 1.6, W.zb - W.reach * (.95 - .35 * (1 - W.hol))))); look = new THREE.Vector3(sim.x * .72 - .4, sim.y * .72 + 1.0, sim.z + 2.8); const tz = clamp(sim.z - 2.5, W.zb - W.reach * .90, sim.z - 1.5), tx = -2.3, roof = W.lip(tx, tz - W.zb) ?? 9; if (k > .01) { want.lerp(tmp.set(tx, Math.min(W.height(tx, tz) + 1.05, roof - .3), tz), k); look.lerp(new THREE.Vector3(sim.x * .8 - .4, sim.y + .55, sim.z + 2.2), k); } f = 58 + clamp((v - 7) * 1.2, 0, 9) + 22 * k; r = -sim.edge * .05; if (sim.state === 'crash') { const j = sst(0, .5, sim.crashT); want.lerp(tmp.set(Math.min(sim.x - 5, -11.5), 2.3, sim.z + 2.5), j); look.lerp(new THREE.Vector3(sim.x, .7, sim.z), j); } }
+    if (camSnap) { fov = f; camP.copy(want); camL.copy(look); } else { const k = 1 - Math.exp(-(7 + 30 * inside) * dt), j = 1 - Math.exp(-13 * dt); camP.z += sim.vz * dt * (play ? 1 : 0); camL.z += sim.vz * dt * (play ? 1 : 0); camP.lerp(want, k); camL.lerp(look, j); if (view === 1 && mode === 'play' && sim.state === 'run') camP.copy(want); } camSnap = false;
+    roll += ((calm.matches ? 0 : r) - roll) * (1 - Math.exp(-7 * dt)); fov += (f - fov) * (1 - Math.exp(-4 * dt)); c.position.copy(camP); c.position.y = Math.max(c.position.y, W.height(camP.x, camP.z) + .35); if (!calm.matches) { const j = shake * .10; c.position.x += R() * j; c.position.y += R() * j; } c.up.set(0, 1, 0); c.lookAt(camL); c.rotateZ(roll); c.fov = fov; c.updateProjectionMatrix();
+    wipe = sim.state === 'crash' && mode === 'play' ? sst(.95, 1.35, sim.crashT) : Math.max(0, wipe - dt * 2.2); S.grade.uniforms.uW.value = 0; S.grade.uniforms.uU.value = wipe; S.grade.uniforms.uB.value = calm.matches || mode !== 'play' ? 0 : clamp((sim.rel - 8) * .004, 0, .035) + .02 * inside;
+  }
+  return {
+    sim, W, rig, root, surfer, ride, home() { sim.reset(); sea.cut(); count = endT = acc = 0; }, toggle() { view = 1 - view; camSnap = true; }, snapCam() { camSnap = snap = true; },
+    get counting() { return count > 0; },
+    advance(dt, inp, mode, manual) {
+      clock += dt; if (mode === 'play') { if (count > 0 && (countT += dt) >= .8) { countT = 0; count--; if (count) { say(String(count)); audio.tone(520, .12, .25); } else { sim.start(); say('Go'); audio.tone(1040, .4, .3); } } acc += dt; while (acc >= DT) { acc -= DT; sim.step(inp()); } if (sim.state === 'ready') { W.t += dt; W.zb += 0; } events(); if (endT > 0 && (endT -= dt) <= 0) setMode('end'); }
+      else if (mode === 'menu') { W.t += dt; sim.step({}); } else if (mode === 'end') { acc += dt; while (acc >= DT) { acc -= DT; sim.step({}); } }
+      if (mode === 'play' || mode === 'end') spray(dt); else sea.fan.step(dt, W, null); sea.u.uPx.value = innerHeight * S.ratio / (2 * Math.tan(S.cam.fov * Math.PI / 360)); sea.trail(W, sim, mode === 'play' && sim.state !== 'ready' ? dt : 0, !sim.air && !sim.inTube && (sim.state === 'run' || sim.state === 'done')); sea.set(W, sim); pose(dt); camera(dt, mode, manual); hud();
+    }
+  };
+}
+/** How much sun reaches a point: the wave itself, and more thinly its lip, stand between the rider and a low sun. */
+function sunAt(W, x, y, z) { let l = 1; for (let t = .4; t < 16; t *= 1.28) { const px = x + SUN.x * t, py = y + SUN.y * t, pz = z + SUN.z * t; l = Math.min(l, clamp(.5 + (py - W.height(px, pz)) / (.10 * t + .10), 0, 1)); const a = W.lip(px, pz - W.zb); if (a !== null && Math.abs(a - py) < .3 * t) l = Math.min(l, .45); } return l; }
+/** The surfer and the board, loaded the first time the sport is picked. The skis and poles share this skeleton but have no mesh here. */
+async function loadRider(S) {
+  const T = S.THREE, [a, b] = await Promise.all([S.load(surferGLB), S.load(boardGLB)]), sh = { value: new T.Vector4(1, 1, 0, 1) }, wet = { neo: [.35, .30], board: [.7, .16], shell: [.55, .16], lens: [1, .03] };
+  for (const m of [...S.meshes(a.scene), ...S.meshes(b.scene)]) {
+    const o = m.material, w = wet[o.name] || wet.neo, x = new T.MeshPhysicalMaterial({ name: o.name, map: o.map, normalMap: o.normalMap, normalScale: o.normalScale, roughnessMap: o.roughnessMap, aoMap: o.aoMap, roughness: o.name === 'neo' ? .82 : 1, metalness: 0, clearcoat: w[0], clearcoatRoughness: w[1], envMapIntensity: 1.35 }); if (o.name === 'lens') Object.assign(x, { iridescence: .8, iridescenceIOR: 1.8, envMapIntensity: 1.8 });
+    x.onBeforeCompile = s => { s.uniforms.uSh = sh; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWy;').replace('#include <project_vertex>', '#include <project_vertex>\nvWy=(modelMatrix*vec4(transformed,1.)).y;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uSh;varying float vWy;').replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+{float k=mix(uSh.x,uSh.y,smoothstep(0.,1.,(vWy-uSh.z)/uSh.w));reflectedLight.directDiffuse*=k;reflectedLight.directSpecular*=k;clearcoatSpecularDirect*=k;reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.060,.135,.120)*(1.-k)*(.75-.25*normal.y);}`); };
+    m.material = x; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; for (const k of ['map', 'normalMap', 'roughnessMap']) if (x[k]) x[k].anisotropy = 8;
+  }
+  const light = (W, p, dt) => { const v = sh.value, k = 1 - Math.exp(-14 * dt); v.x += (sunAt(W, p.x, p.y + .15, p.z) - v.x) * k; v.y += (sunAt(W, p.x, p.y + 1.35, p.z) - v.y) * k; v.z = p.y + .15; v.w = 1.2; };
+  return { root: a.scene, board: b.scene, light, sole: .085 };
+}

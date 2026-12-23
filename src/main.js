@@ -4,6 +4,7 @@ import { Rig } from './rig.js';
 import { Partner } from './partner.js';
 import { Audio } from './audio.js';
 import * as W from './world.js';
+import { createSurf, printReef } from './surf/index.js';
 const $ = s => document.querySelector(s), body = document.body, KM = 3.6, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const store = { get() { try { return JSON.parse(localStorage.getItem('fall-line-best')); } catch { return null; } }, set(v) { try { localStorage.setItem('fall-line-best', JSON.stringify(v)); } catch { /* private mode: the best time lasts for this visit only */ } } };
@@ -23,21 +24,22 @@ function printTicket() {
   $('#fall').setAttribute('d', pathPts(8, 10, 44, 580)); $('#fallBack').setAttribute('d', pathPts(8, 10, 44, 580));
   $('#fg').innerHTML = W.gates.map(g => { const [a, b] = mapXY(g, 8, 10, 44, 580); return `<circle cx="${a}" cy="${b}" r="3.4" class="${g.red ? 'r' : 'b'}"/>`; }).join('');
   $('#gates').textContent = W.gates.length; $('#drop').textContent = Math.round(-W.base(W.FINISH)) + ' m'; $('#date').textContent = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-  showBest();
+  showBest(); printReef($);
 }
 const showBest = () => { $('#best').textContent = best ? fmt(best.t) : 'No time yet'; };
 const ticket = $('#ticket'); let ang = 0, av = 0, push = 0, mx = null;
 addEventListener('pointermove', e => { if (mx !== null) push += (e.clientX - mx) * .0022; mx = e.clientX; });
 function swing(dt) {
-  if (calm.matches) { ticket.style.rotate = '0deg'; return; } const drive = mode === 'play' ? -sim.lat * .016 : 0; av += (-34 * (ang - drive * 1.0) - 2.6 * av) * dt + push; push = 0; ang = clamp(ang + av * dt, -.5, .5); ticket.style.rotate = ang.toFixed(4) + 'rad';
+  if (calm.matches) { ticket.style.rotate = '0deg'; return; } const drive = mode === 'play' ? -(surf && sport === 'surf' ? surf.sim : sim).lat * .016 : 0; av += (-34 * (ang - drive * 1.0) - 2.6 * av) * dt + push; push = 0; ang = clamp(ang + av * dt, -.5, .5); ticket.style.rotate = ang.toFixed(4) + 'rad';
 }
 function setMode(m) {
   mode = m; body.dataset.mode = m; $('#say').replaceChildren(); const play = m === 'play'; $('#card').inert = play; $('#hud').setAttribute('aria-hidden', String(!play));
-  $('#go').hidden = m !== 'menu'; $('#resume').hidden = m !== 'pause'; $('#again').hidden = !(m === 'pause' || m === 'end');
+  $('#sport').disabled = m === 'play'; $('#go').hidden = m !== 'menu'; $('#resume').hidden = m !== 'pause'; $('#again').hidden = !(m === 'pause' || m === 'end');
   $('#stamp').hidden = m !== 'end'; if (!play) setTimeout(() => $(m === 'menu' ? '#go' : m === 'pause' ? '#resume' : '#again').focus({ preventScroll: true }), 60);
 }
 function say(t, kind = '') { const e = document.createElement('div'); e.className = 'tag ' + kind; e.textContent = t; $('#say').replaceChildren(e); clearTimeout(say.t); say.t = setTimeout(() => e.remove(), 1500); }
-function ride() { sim.reset(); pal.reset(); them.snap = me.snap = true; duel(); splits = []; S.clearTracks(); for (const c of $('#fg').children) c.classList.remove('ok', 'no'); $('#delta').textContent = ''; $('#delta').className = ''; if (!manual) audio.start(); setMode('play'); count = 3; countT = 0; endT = 0; camSnap = true; say('3'); audio.tone(520, .12, .25); }
+let sport = 'ski', surf = null;
+function ride() { if (sport === 'surf') { surf.ride(); if (!manual) audio.start(); return setMode('play'); } sim.reset(); pal.reset(); them.snap = me.snap = true; duel(); splits = []; S.clearTracks(); for (const c of $('#fg').children) c.classList.remove('ok', 'no'); $('#delta').textContent = ''; $('#delta').className = ''; if (!manual) audio.start(); setMode('play'); count = 3; countT = 0; endT = 0; camSnap = true; say('3'); audio.tone(520, .12, .25); }
 let count = 0, countT = 0, endT = 0, camSnap = true;
 $('#go').onclick = $('#again').onclick = ride; $('#resume').onclick = () => { setMode('play'); audio.c && audio.c.resume(); };
 const mute = () => { const m = audio.on; audio.mute(m); $('#snd').textContent = m ? 'Sound off' : 'Sound on'; $('#snd').setAttribute('aria-pressed', String(!m)); }; $('#snd').onclick = mute;
@@ -45,7 +47,7 @@ const pause = () => { if (mode === 'play') { setMode('pause'); audio.c && audio.
 
 // ---------- input ----------
 const keys = {}, map = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 't', KeyW: 't', ArrowDown: 'b', KeyS: 'b', Space: 'j', ShiftLeft: 'g', ShiftRight: 'g' };
-addEventListener('keydown', e => { if (map[e.code] && mode === 'play') { keys[map[e.code]] = true; e.preventDefault(); } if (e.repeat) return; if (e.code === 'Escape' || e.code === 'KeyP') mode === 'play' ? pause() : mode === 'pause' && $('#resume').click(); if (e.code === 'KeyR' && (mode === 'play' || mode === 'pause' || mode === 'end')) ride(); if (e.code === 'KeyC') { view = (view + 1) % 2; camSnap = true; } if (e.code === 'KeyM') mute(); });
+addEventListener('keydown', e => { if (map[e.code] && mode === 'play') { keys[map[e.code]] = true; e.preventDefault(); } if (e.repeat) return; if (e.code === 'Escape' || e.code === 'KeyP') mode === 'play' ? pause() : mode === 'pause' && $('#resume').click(); if (e.code === 'KeyR' && (mode === 'play' || mode === 'pause' || mode === 'end')) ride(); if (e.code === 'KeyC') { if (sport === 'surf') surf.toggle(); else { view = (view + 1) % 2; camSnap = true; } } if (e.code === 'KeyM') mute(); });
 addEventListener('keyup', e => { if (map[e.code]) keys[map[e.code]] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; pause(); });
 const input = () => ({ steer: (keys.r ? 1 : 0) - (keys.l ? 1 : 0), tuck: keys.t, brake: keys.b && !keys.j, jump: keys.j, push: keys.t, flip: keys.b ? 1 : keys.t ? -1 : 0, grab: keys.g });
 
@@ -76,7 +78,7 @@ function duel() {
 function chat(t) { $('#chat').textContent = t; $('#chat').hidden = !t; clearTimeout(chat.t); chat.t = setTimeout(() => $('#chat').hidden = true, 6000); }
 function join(on) { joined = on; S.partner.visible = on; $('#gap').hidden = !on; if (mode !== 'play') { pal.reset(); them.snap = true; } duel(); }
 /** What Claude calls from outside the page. */
-window.partner = { join(plan = []) { pal.plan(plan); join(true); return this.look(); }, leave() { join(false); }, plan: l => pal.plan(l), drive: o => pal.drive(o), say: chat, look: () => ({ mode, joined, ...pal.look(sim) }) };
+window.partner = { join(plan = []) { if (sport === 'surf') return { joined: false, reason: 'Claude can only ride along on the ski run. Pick Ski first.' }; pal.plan(plan); join(true); return this.look(); }, leave() { join(false); }, plan: l => pal.plan(l), drive: o => pal.drive(o), say: chat, look: () => ({ mode, sport, joined, ...pal.look(sim) }) };
 function finish(t) {
   duel();
   const nb = !best || t < best.t; $('#stampT').textContent = fmt(t); const miss = sim.res.filter(r => r < 0).length; $('#stampN').textContent = nb ? 'New best' : `${(t - best.t).toFixed(2)} s off your best`;
@@ -132,7 +134,7 @@ function hud(dt) {
 }
 function knock(s) { let h = false; for (const p of S.pairs) if (Math.abs(p.z - s.z) < .35 && Math.abs(p.x - s.x) < .78 && !s.air && Math.abs(p.a) < .3) { p.v = 9; h = true; } return h; }
 function advance(dt, inp) {
-  clock += dt;
+  clock += dt; if (sport === 'surf') { surf.advance(dt, inp, mode, manual); if (mode === 'play' || mode === 'end') audio.water(surf.sim, clock); return swing(dt); }
   if (mode === 'play') {
     if (count > 0) { countT += dt; if (countT >= .8) { countT = 0; count--; if (count) { say(String(count)); audio.tone(520, .12, .25); } else { sim.start(); if (joined) pal.sim.start(); say('Go'); audio.tone(1040, .4, .3); } } }
     acc += dt; while (acc >= DT) { acc -= DT; sim.step(inp()); if (joined) { pal.sim.step(pal.input()); knock(pal.sim); } if (knock(sim)) { audio.hit(1500, .12, .7); audio.hit(500, .2, .5); shake = .5; } }
@@ -142,13 +144,25 @@ function advance(dt, inp) {
   pose(dt); camera(dt); hud(dt); swing(dt);
 }
 const lead = () => fwd.set(Math.sin(sim.yaw), 0, Math.cos(sim.yaw)).multiplyScalar(mode === 'end' || sim.state === 'done' ? .1 : 1); // shadow focus leads the skier
+const centre = () => sport === 'surf' ? surf.root.position : S.skier.position;
 let dirty = false; addEventListener('resize', () => dirty = true);
 let prev = 0, slow = 0, frames = 0;
 function frame(t) {
-  requestAnimationFrame(frame); if (manual) return; const dt = Math.min(.05, (t - prev) / 1000 || .016), raw = t - prev; prev = t; if (mode === 'pause') { swing(dt); if (dirty) { dirty = false; S.render(0, S.skier.position, lead()); } return; } advance(dt, input); S.render(dt, S.skier.position, lead());
+  requestAnimationFrame(frame); if (manual) return; const dt = Math.min(.05, (t - prev) / 1000 || .016), raw = t - prev; prev = t; if (mode === 'pause') { swing(dt); if (dirty) { dirty = false; S.render(0, centre(), lead()); } return; } advance(dt, input); S.render(dt, centre(), lead());
   // shortcut: resolution only steps down, never back up; add recovery if players report blur after a brief stall
   if (raw < 200) { frames++; slow += raw; } if (frames >= 90) { if (slow / frames > 22 && S.ratio > .7) S.resize(Math.max(.7, S.ratio * .82)); frames = slow = 0; }
 }
+const frames2 = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+async function pick(name) {
+  if (name === sport) return; const from = sport, was = mode; if (joined) join(false);
+  if (name === 'surf' && !surf) {   // the sea is built the first time somebody asks for it
+    mode = body.dataset.mode = 'load'; body.dataset.sport = 'surf'; $('#loadT').textContent = 'Waiting for a set'; $('#load').style.setProperty('--p', .15); await frames2();
+    try { S.sport(true); $('#load').style.setProperty('--p', .4); await frames2(); surf = await createSurf({ S, $, say, audio, setMode, calm }); }
+    catch (e) { console.error(e); S.sport(false); body.dataset.sport = from; $('#sport [value=ski]').checked = true; setMode(was); say('The wave did not load. Try again.', 'bad'); return; }
+  } else S.sport(name === 'surf');
+  sport = body.dataset.sport = name; $(`#sport [value=${name}]`).checked = true; if (surf) { surf.home(); surf.snapCam(); } sim.reset(); me.snap = camSnap = true; S.clearTracks(); count = endT = 0; S.grade.uniforms.uW.value = S.grade.uniforms.uU.value = S.grade.uniforms.uB.value = 0; if (audio.c && audio.c.state === 'suspended') audio.c.resume(); mode = 'menu'; advance(.016, input); S.render(.016, centre(), lead()); setMode('menu');
+}
+$('#sport').onchange = e => pick(e.target.value);
 (async () => {
   printTicket(); $('#card').inert = true;
   try { S = await createScene($('#view'), (p, t) => { $('#load').style.setProperty('--p', p); $('#loadT').textContent = t; }); }
@@ -156,5 +170,5 @@ function frame(t) {
   const T = S.THREE; V3 = new T.Vector3(); up = new T.Vector3(); fwd = new T.Vector3(0, 0, 1); camP = new T.Vector3(); camL = new T.Vector3(); S.scene.add(S.skier); for (const [w, g] of [[me, S.skier], [them, S.partner]]) { w.g = g; w.wind = S.wind[w === me ? 0 : 1]; w.q = new T.Quaternion(); w.rig = new Rig(g); } rig = me.rig;
   advance(.016, input); S.render(.016, S.skier.position, fwd); $('#load').style.setProperty('--p', 1); setMode('menu'); requestAnimationFrame(frame);
   // Debug hook: __fl.play(seconds) runs the autopilot without real time passing.
-  window.__fl = { sim, S, W, get mode() { return mode; }, ride, setMode, view: v => { view = v; camSnap = true; }, manual: v => { manual = v; prev = performance.now(); }, play(sec, inp) { manual = manual || {}; for (let t = 0; t < sec; t += 1 / 60) advance(1 / 60, inp || (() => pilot(sim))); this.draw(); return { z: sim.z | 0, kmh: Math.round(sim.speed * KM), state: sim.state, t: sim.time.toFixed(2), next: sim.next }; }, draw() { S.render(1 / 60, S.skier.position, lead()); return S.renderer.info.render; } };
+  window.__fl = { sim, S, W, audio, get surf() { return surf; }, pick, get mode() { return mode; }, ride, setMode, view: v => { view = v; camSnap = true; }, manual: v => { manual = v; prev = performance.now(); }, play(sec, inp) { manual = manual || {}; for (let t = 0; t < sec; t += 1 / 60) advance(1 / 60, inp || (() => sport === 'surf' ? surf.surfer(surf.sim) : pilot(sim))); this.draw(); return { z: sim.z | 0, kmh: Math.round(sim.speed * KM), state: sim.state, t: sim.time.toFixed(2), next: sim.next }; }, until(ok, max = 140) { manual = manual || {}; let t = 0; for (; t < max && !ok(surf && surf.sim, mode); t += 1 / 60) advance(1 / 60, () => sport === 'surf' ? surf.surfer(surf.sim) : pilot(sim)); this.draw(); return +t.toFixed(2); }, stepOnly(dt) { manual = manual || {}; advance(dt, () => sport === 'surf' ? surf.surfer(surf.sim) : pilot(sim)); }, draw() { S.render(1 / 60, centre(), lead()); return S.renderer.info.render; } };
 })();

@@ -8,3 +8,4 @@ blender/__pycache__/
 assets/*_draft.glb
 *.blend
 *.blend[0-9]
+trailer/out/

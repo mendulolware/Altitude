@@ -1,7 +1,7 @@
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from body import *
 s=reset()
-RES=int(os.environ.get('RES','4096'));QUICK=RES<4096
+RES=int(os.environ.get('RES','4096'));QUICK=RES<4096;WHO=os.environ.get('WHO','skier');SURF=WHO=='surfer'   # the surfer shares this body, bake and rig; see surfer.py
 mir=lambda v,sx:np.asarray(v)*np.array([sx,1,1])
 def wrinkle(P,a,b,freq,seed,amp,at,wrap=1.2):
     """Stretch folds around a limb a-b, gathered at the joints given as (place along the limb, reach in metres); left and right differ."""
@@ -251,36 +251,38 @@ def part(name,f,lo,hi,vh,vl,col,bone,det=None,dec=None,slot='shell',up=True):
     if up:
         for o in(h,l):put_verts(o,verts(o)+D)
     PARTS.append([h,l,col,bone,slot]);print(name,len(h.data.polygons),len(l.data.polygons),flush=True)
-part('suit',suit,(-.50,-.42,.25),(.50,.26,1.66),.0014,.0062,c_suit,'skin',suit_det,.62,slot='suit')
-part('bib',bib,(-.26,-.24,1.06),(.26,.26,1.60),.0014,.0036,c_bib,'skin',bib_det,.40,slot='cloth')
-for o in PARTS[-1][:2]:   # only the outer face of the bib and its edge, which runs on under the suit so its cut end never shows
-    P=verts(o)-D;s_=suit(P);k=np.where(trim(P)>-.010,s_<-.0058,s_<.0004);bm=bmesh.new();bm.from_mesh(o.data);bm.verts.ensure_lookup_table();bmesh.ops.delete(bm,geom=[v for v in bm.verts if k[v.index]],context='VERTS')
-    left=set(bm.faces);isl=[]   # keep the bib, drop scraps that form on the inner arm
-    while left:
-        st=[left.pop()];c=set(st)
-        while st:
-            for e_ in st.pop().edges:
-                for g_ in e_.link_faces:
-                    if g_ in left:left.discard(g_);c.add(g_);st.append(g_)
-        isl.append(c)
-    isl.sort(key=len);bmesh.ops.delete(bm,geom=[g_ for c in isl[:-1] for g_ in c],context='FACES');bm.to_mesh(o.data);bm.free();o.data.update();print('bib islands',[len(c) for c in isl][-4:])
-print('bib',len(PARTS[-1][1].data.polygons))
-part('helmet',small(helmet),(-.16,-.21,1.51),(.16,.20,1.90),.0016,.0040,smallc(c_helmet),'head',None,.35)
-part('lens',small(goggle_lens),(-.13,-.18,1.61),(.13,0,1.80),.0018,.0034,smallc(c_lens),'head',None,.35,slot='lens')
-part('frame',small(goggle_frame),(-.13,-.18,1.61),(.13,0,1.80),.0018,.0034,lambda P:flat(P,INK*1.3,.45),'head',None,.35)
-part('strap',small(strap),(-.16,-.21,1.59),(.16,.22,1.81),.0016,.0032,smallc(c_strap),'head',None,.35,slot='cloth')
-part('gaiter',gaiter,(-.12,-.17,1.44),(.12,.12,1.78),.0024,.007,lambda P:flat(P,NIGHT*1.5,.85),'neckhead',gaiter_det,slot='cloth')
 def pair(name,*a,bone,**k):
     part(name,*a,bone,**k);h,l,c,b,sl=PARTS[-1];l.name=name+'_L';PARTS[-1][3]=bone+'_L';PARTS.append([None,mirror_ob(l,name+'_R'),c,bone+'_R',sl])
-hx=HAND
-pair('glove',glove,hx-V(.09,.10,.09),hx+V(.09,.18,.11),.0014,.0036,c_glove,bone='hand',det=glove_det,dec=.42,slot='leather')
-pair('pole',pole,hx-V(.06,.06,PL+.02),hx+V(.19,.06,.12),.0018,.0030,c_pole,bone='pole',dec=.18)
-pair('boot',boot_lo,(AX-.085,-.25,.04),(AX+.085,.15,.26),.0014,.0036,c_boot,bone='foot',dec=.36,up=False)
-pair('cuff',boot_cuff,(AX-.11,-.20,.14),(AX+.11,.13,.45),.0014,.0036,c_cuff,bone='shin',dec=.36,up=False)
-pair('bind',binding,(AX-.07,-.31,0),(AX+.07,.27,.14),.0016,.0034,c_bind,bone='ski',dec=.3,up=False)
-def skis():
-    h=ski(400,9);set_attr(h,'rest',verts(h));l=ski(80,3);PARTS.append([h,l,c_ski,'ski_L','shell']);PARTS.append([None,mirror_ob(l,'ski_R'),c_ski,'ski_R','shell'])
-skis()
+if SURF:exec(open(os.path.join(ROOT,'blender','surfer.py'),encoding='utf8').read())
+else:
+    part('suit',suit,(-.50,-.42,.25),(.50,.26,1.66),.0014,.0062,c_suit,'skin',suit_det,.62,slot='suit')
+    part('bib',bib,(-.26,-.24,1.06),(.26,.26,1.60),.0014,.0036,c_bib,'skin',bib_det,.40,slot='cloth')
+    for o in PARTS[-1][:2]:   # only the outer face of the bib and its edge, which runs on under the suit so its cut end never shows
+        P=verts(o)-D;s_=suit(P);k=np.where(trim(P)>-.010,s_<-.0058,s_<.0004);bm=bmesh.new();bm.from_mesh(o.data);bm.verts.ensure_lookup_table();bmesh.ops.delete(bm,geom=[v for v in bm.verts if k[v.index]],context='VERTS')
+        left=set(bm.faces);isl=[]   # keep the bib, drop scraps that form on the inner arm
+        while left:
+            st=[left.pop()];c=set(st)
+            while st:
+                for e_ in st.pop().edges:
+                    for g_ in e_.link_faces:
+                        if g_ in left:left.discard(g_);c.add(g_);st.append(g_)
+            isl.append(c)
+        isl.sort(key=len);bmesh.ops.delete(bm,geom=[g_ for c in isl[:-1] for g_ in c],context='FACES');bm.to_mesh(o.data);bm.free();o.data.update();print('bib islands',[len(c) for c in isl][-4:])
+    print('bib',len(PARTS[-1][1].data.polygons))
+    part('helmet',small(helmet),(-.16,-.21,1.51),(.16,.20,1.90),.0016,.0040,smallc(c_helmet),'head',None,.35)
+    part('lens',small(goggle_lens),(-.13,-.18,1.61),(.13,0,1.80),.0018,.0034,smallc(c_lens),'head',None,.35,slot='lens')
+    part('frame',small(goggle_frame),(-.13,-.18,1.61),(.13,0,1.80),.0018,.0034,lambda P:flat(P,INK*1.3,.45),'head',None,.35)
+    part('strap',small(strap),(-.16,-.21,1.59),(.16,.22,1.81),.0016,.0032,smallc(c_strap),'head',None,.35,slot='cloth')
+    part('gaiter',gaiter,(-.12,-.17,1.44),(.12,.12,1.78),.0024,.007,lambda P:flat(P,NIGHT*1.5,.85),'neckhead',gaiter_det,slot='cloth')
+    hx=HAND
+    pair('glove',glove,hx-V(.09,.10,.09),hx+V(.09,.18,.11),.0014,.0036,c_glove,bone='hand',det=glove_det,dec=.42,slot='leather')
+    pair('pole',pole,hx-V(.06,.06,PL+.02),hx+V(.19,.06,.12),.0018,.0030,c_pole,bone='pole',dec=.18)
+    pair('boot',boot_lo,(AX-.085,-.25,.04),(AX+.085,.15,.26),.0014,.0036,c_boot,bone='foot',dec=.36,up=False)
+    pair('cuff',boot_cuff,(AX-.11,-.20,.14),(AX+.11,.13,.45),.0014,.0036,c_cuff,bone='shin',dec=.36,up=False)
+    pair('bind',binding,(AX-.07,-.31,0),(AX+.07,.27,.14),.0016,.0034,c_bind,bone='ski',dec=.3,up=False)
+    def skis():
+        h=ski(400,9);set_attr(h,'rest',verts(h));l=ski(80,3);PARTS.append([h,l,c_ski,'ski_L','shell']);PARTS.append([None,mirror_ob(l,'ski_R'),c_ski,'ski_R','shell'])
+    skis()
 
 # UVs: mirrored parts share their twin's texels
 base=[p for p in PARTS if p[0]]
@@ -320,7 +322,7 @@ rm[:,0]=ao;col=np.clip(col,0,1)*(.55+.45*ao)[:,None]
 srgb=np.where(col<.0031308,col*12.92,1.055*col**(1/2.4)-.055)
 C=img('skier_c',RES,color=True);put(C,np.concatenate([srgb,np.ones((RES*RES,1))],1))
 O=img('skier_orm',RES//2);o2=rm.reshape(RES,RES,3)[::2,::2].reshape(-1,3);put(O,np.concatenate([o2,np.ones((len(o2),1))],1));N.pack()
-MAT={n:pbr(n,C,N,O) for n in('suit','cloth','shell','leather','lens')}
+MAT={n:pbr(n,C,N,O) for n in dict.fromkeys(p[4] for p in PARTS)}
 
 # ---------- rig ----------
 arm_=bpy.data.armatures.new('rig');rig=bpy.data.objects.new('rig',arm_);s.collection.objects.link(rig);select([rig]);bpy.ops.object.mode_set(mode='EDIT')
@@ -357,20 +359,22 @@ def worn(P):   # anything worn over the suit moves exactly with it
     for i,p in enumerate(P):
         for _,j,d in KD.find_n(p,6):W[:,i]+=WS[:,j]/(d*d+1e-7)
     W/=W.sum(0);q=np.sort(W,0)[-4];W[W<q]=0;return W/W.sum(0)
-# the bib is stretched cloth: it rides on the trunk and collarbones, evenly, and the suit around its edge moves with it
-BIB_=next(p[1] for p in PARTS if p[1].name.startswith('bib'));kb=KDTree(len(BIB_.data.vertices))
-for i,v_ in enumerate(BIB_.data.vertices):kb.insert(v_.co,i)
-kb.balance()
 def prune(W):q=np.sort(W,0)[-4];W=np.where(W<q,0,W);return W/W.sum(0)
-def spread(W,o,n):
-    e=edges(o);nn=np.maximum(np.bincount(e.ravel(),minlength=W.shape[1]),1)
-    for _ in range(n):W=.5*W+.5*np.array([(np.bincount(e[:,0],w[e[:,1]],len(nn))+np.bincount(e[:,1],w[e[:,0]],len(nn)))/nn for w in W])
-    return W
-WB=worn(verts(BIB_));arms=[i for i,b in enumerate(SKIN) if b[:-1] in('uparm_','shj_','foarm_','elbow_')]
-for i in arms:j=SKIN.index('clav_'+SKIN[i][-1]);WB[j]+=WB[i];WB[i]=0   # at most four bones compete at the armhole: a fifth would be cut off vertex by vertex, and the edge would step
-WB[SKIN.index('chest')]+=WB[SKIN.index('neck')];WB[SKIN.index('neck')]=0
-WB=spread(WB,BIB_,60);ps=verts(SUIT);near=[kb.find_n(q,4) for q in ps];dn=np.array([q[0][2] for q in near]);bl=sstep(.050,.0,trim(ps-D))*sstep(.060,.020,dn)*sstep(.97,.6,sum(WS[i] for i in arms if SKIN[i][:4]!='shj_'))
-WN=np.array([np.average(WB[:,[q[1] for q in ns]],axis=1,weights=[1/(q[2]**2+1e-7) for q in ns]) for ns in near]).T;WS=prune(spread(WS*(1-bl)+WN*bl,SUIT,2));WB=prune(WB);print('rim follows bib',(bl>.5).sum())
+BIB_=None
+if not SURF:
+    # the bib is stretched cloth: it rides on the trunk and collarbones, evenly, and the suit around its edge moves with it
+    BIB_=next(p[1] for p in PARTS if p[1].name.startswith('bib'));kb=KDTree(len(BIB_.data.vertices))
+    for i,v_ in enumerate(BIB_.data.vertices):kb.insert(v_.co,i)
+    kb.balance()
+    def spread(W,o,n):
+        e=edges(o);nn=np.maximum(np.bincount(e.ravel(),minlength=W.shape[1]),1)
+        for _ in range(n):W=.5*W+.5*np.array([(np.bincount(e[:,0],w[e[:,1]],len(nn))+np.bincount(e[:,1],w[e[:,0]],len(nn)))/nn for w in W])
+        return W
+    WB=worn(verts(BIB_));arms=[i for i,b in enumerate(SKIN) if b[:-1] in('uparm_','shj_','foarm_','elbow_')]
+    for i in arms:j=SKIN.index('clav_'+SKIN[i][-1]);WB[j]+=WB[i];WB[i]=0   # at most four bones compete at the armhole: a fifth would be cut off vertex by vertex, and the edge would step
+    WB[SKIN.index('chest')]+=WB[SKIN.index('neck')];WB[SKIN.index('neck')]=0
+    WB=spread(WB,BIB_,60);ps=verts(SUIT);near=[kb.find_n(q,4) for q in ps];dn=np.array([q[0][2] for q in near]);bl=sstep(.050,.0,trim(ps-D))*sstep(.060,.020,dn)*sstep(.97,.6,sum(WS[i] for i in arms if SKIN[i][:4]!='shj_'))
+    WN=np.array([np.average(WB[:,[q[1] for q in ns]],axis=1,weights=[1/(q[2]**2+1e-7) for q in ns]) for ns in near]).T;WS=prune(spread(WS*(1-bl)+WN*bl,SUIT,2));WB=prune(WB);print('rim follows bib',(bl>.5).sum())
 for h,l,f,rule,slot in PARTS:
     P=verts(l)
     if rule=='skin':
@@ -378,6 +382,7 @@ for h,l,f,rule,slot in PARTS:
         if l is BIB_:W=WB
     elif rule=='neckhead':
         q=sstep(1.515+U,1.60+U,P[:,2]-D[2]);names=SKIN+['head'];W=np.concatenate([worn(P)*(1-q),[q]])
+    elif rule.startswith('bootie'):q=sstep(-.010,.055,(P-V(np.sign(P[:,0]).mean()*AX,0,.17))@(np.array([np.sign(P[:,0]).mean(),1,1])*SD));names=['foot_'+rule[-1],'shin_'+rule[-1]];W=np.array([1-q,q])   # the shaft follows the shin
     elif rule.startswith('hand') and l.name.startswith('glove'):q=sstep(.040,.078,P[:,1]-(HAND+D)[1]);names=[rule,'foarm_'+rule[-1]];W=np.array([1-q,q])   # the gauntlet stays on the wrist
     else:names=[rule];W=np.ones((1,len(P)))
     for n,w in zip(names,W):
@@ -386,14 +391,17 @@ for h,l,f,rule,slot in PARTS:
     l.data.materials.clear();l.data.materials.append(MAT[slot])
     for a in('rest',):
         if a in l.data.attributes:l.data.attributes.remove(l.data.attributes[a])
-ps=verts(SUIT);nb=np.array([kb.find(q)[2] for q in ps]);ts=trim(ps-D);k=(ts<-.060)&(nb<.013);n_=normals(SUIT);sink=.006*sstep(.004,-.006,ts)*(nb<.013);put_verts(SUIT,ps-n_*sink[:,None])
-bm=bmesh.new();bm.from_mesh(SUIT.data);bm.verts.ensure_lookup_table();bmesh.ops.delete(bm,geom=[v for v in bm.verts if k[v.index]],context='VERTS');bm.to_mesh(SUIT.data);bm.free();SUIT.data.update();print('suit under bib cut',k.sum())   # hidden, and could only poke through; its rim tucks in beneath the hem
+if not SURF:
+    ps=verts(SUIT);nb=np.array([kb.find(q)[2] for q in ps]);ts=trim(ps-D);k=(ts<-.060)&(nb<.013);n_=normals(SUIT);sink=.006*sstep(.004,-.006,ts)*(nb<.013);put_verts(SUIT,ps-n_*sink[:,None])
+    bm=bmesh.new();bm.from_mesh(SUIT.data);bm.verts.ensure_lookup_table();bmesh.ops.delete(bm,geom=[v for v in bm.verts if k[v.index]],context='VERTS');bm.to_mesh(SUIT.data);bm.free();SUIT.data.update();print('suit under bib cut',k.sum())   # hidden, and could only poke through; its rim tucks in beneath the hem
 lows=[p[1] for p in PARTS]
 for p in base:bpy.data.objects.remove(p[0])
-select(lows);bpy.ops.object.join();body_=bpy.context.view_layer.objects.active;body_.name='skier'
+select(lows);bpy.ops.object.join();body_=bpy.context.view_layer.objects.active;body_.name=WHO
 body_.parent=rig;md=body_.modifiers.new('rig','ARMATURE');md.object=rig
 print('TRIS',sum(len(p.vertices)-2 for p in body_.data.polygons))
-if not QUICK:bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT,'blender','skier.blend'),compress=True)
-export('skier_draft' if QUICK else 'skier',[rig,body_],76)
-if QUICK:
+if not QUICK:bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT,'blender',WHO+'.blend'),compress=True)
+export(WHO+('_draft' if QUICK else ''),[rig,body_],76)
+if QUICK and SURF:
+    preview('sf_front',(1.3,-2.5,1.5),(0,-.05,.92),50,900,1100,24);preview('sf_back',(1.6,2.3,1.6),(0,-.05,.92),50,900,1100,24);preview('sf_face',(.30,-.75,1.68),(0,-.0,1.61),70,900,900,48);preview('sf_hand',(1.0,-.9,1.35),(.32,-.17,1.12),75,900,700,24);preview('sf_boot',(.75,-.75,.45),(.14,-.05,.17),60,900,700,24)
+elif QUICK:
     preview('sk_front',(1.3,-2.5,1.5),(0,-.05,.92),50,900,1100,24);preview('sk_back',(1.6,2.3,1.6),(0,-.05,.92),50,900,1100,24);preview('sk_boot',(.95,-.75,.55),(.14,-.05,.2),50,900,700,24);preview('sk_hand',(1.0,-.9,1.35),(.30,-.15,1.10),65,900,700,24)

@@ -10,6 +10,7 @@ import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import * as W from './world.js';
+import { createOcean } from './surf/ocean.js';
 import skierGLB from '../assets/skier.glb'; import treesGLB from '../assets/trees.glb'; import impGLB from '../assets/impostors.glb';
 import rocksGLB from '../assets/rocks.glb'; import propsGLB from '../assets/props.glb'; import mountGLB from '../assets/mountains.glb';
 
@@ -139,9 +140,9 @@ class DepthLight extends Pass {
 vec3 P(vec2 q){vec4 a=uI*vec4(vec3(q,texture2D(tZ,q).r)*2.-1.,1.);return a.xyz/a.w;}`;
     const mat = f => new THREE.ShaderMaterial({ uniforms: u, vertexShader: vs, fragmentShader: pos + f, depthTest: false, depthWrite: false });
     this.a = new FullScreenQuad(mat(`
-void main(){vec3 p=P(v);float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),o=0.;
- if(-p.z<70.){vec3 r=P(v+vec2(uPx.x,0.)),l=P(v-vec2(uPx.x,0.)),t=P(v+vec2(0.,uPx.y)),b=P(v-vec2(0.,uPx.y));vec3 X=abs(r.z-p.z)<abs(l.z-p.z)?r-p:p-l,Y=abs(t.z-p.z)<abs(b.z-p.z)?t-p:p-b;vec3 N=normalize(cross(X,Y));
-  float R=mix(.38,1.5,smoothstep(3.,30.,-p.z)),px=min(R*uK/-p.z,.14);for(int i=0;i<12;i++){float a=(float(i)+n)*2.399963,q=sqrt((float(i)+.5)/12.);vec2 d=vec2(cos(a)*uPx.x/uPx.y,sin(a))*q*px;vec3 w=P(v+d)-p;float L=length(w);o+=max(0.,dot(w,N)/(L+1e-4)-.10-.0006*-p.z)*(1.-smoothstep(R*.6,R*1.8,L));}
+void main(){vec2 m=v+.5*uPx;vec3 p=P(m);float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),o=0.;
+ if(-p.z<70.){vec3 r=P(m+vec2(uPx.x,0.)),l=P(m-vec2(uPx.x,0.)),t=P(m+vec2(0.,uPx.y)),b=P(m-vec2(0.,uPx.y));vec3 X=abs(r.z-p.z)<abs(l.z-p.z)?r-p:p-l,Y=abs(t.z-p.z)<abs(b.z-p.z)?t-p:p-b;vec3 N=normalize(cross(X,Y));
+  float R=mix(.38,1.5,smoothstep(3.,30.,-p.z)),px=min(R*uK/-p.z,.14);for(int i=0;i<12;i++){float a=(float(i)+n)*2.399963,q=sqrt((float(i)+.5)/12.);vec2 d=vec2(cos(a)*uPx.x/uPx.y,sin(a))*q*px;vec3 w=P(m+d)-p;float L=length(w);o+=max(0.,dot(w,N)/(L+1e-4)-.10-.0006*-p.z)*(1.-smoothstep(R*.6,R*1.8,L));}
   o=o/12.*(1.-smoothstep(45.,70.,-p.z));}
  float s=0.;if(uSun.z>0.){vec2 d=(uSun.xy-v)/20.,q=v+d*n;for(int i=0;i<20;i++){vec2 c=clamp(q,0.,1.);s+=step(.99999,texture2D(tZ,c).r)*step(distance(c,q),.25)*(1.-float(i)/26.);q+=d;}vec2 e=(uSun.xy-v)*vec2(uPx.y/uPx.x,1.);s=s/20.*exp(-dot(e,e)*2.2)*uSun.z;}
  gl_FragColor=vec4(clamp(1.-o*2.1,0.,1.),s,0.,1.);}`));
@@ -309,18 +310,24 @@ vec3 bn=abs(vBN);vec2 fu=bn.x>bn.y&&bn.x>bn.z?vB.zy:bn.y>bn.z?vB.xz:vB.xy;vec3 f
 
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) }));
   composer.addPass(new RenderPass(scene, cam)); composer.addPass(new DepthLight(cam)); const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .10, .55, 1.7); composer.addPass(bloom);
-  const grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uB: { value: 0 }, uC: { value: new THREE.Vector2(.5, .5) }, uT: { value: 0 }, uW: { value: 0 } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `varying vec2 v;uniform sampler2D tDiffuse;uniform float uB,uT,uW;uniform vec2 uC;
+  const grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uB: { value: 0 }, uC: { value: new THREE.Vector2(.5, .5) }, uT: { value: 0 }, uW: { value: 0 }, uU: { value: 0 } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `varying vec2 v;uniform sampler2D tDiffuse;uniform float uB,uT,uW,uU;uniform vec2 uC;
 float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
 void main(){vec2 d=v-uC;float r=length(d*vec2(1.5,1.));vec3 c=vec3(0.);float k=uB*smoothstep(.28,1.05,r);float j=h(gl_FragCoord.xy+uT);if(k<.002)c=texture2D(tDiffuse,v).rgb;else{for(int i=0;i<10;i++)c+=min(texture2D(tDiffuse,v-d*k*(float(i)+j)/10.).rgb,vec3(6.));c/=10.;}
  float l=dot(c,vec3(.3,.6,.1));c=mix(vec3(l),c,1.14);c=.55*pow(max(c,0.)/.55,vec3(1.22));c*=mix(vec3(.96,.99,1.05),vec3(1.03,1.,.96),smoothstep(.1,.9,l));vec2 q=v-.5;c*=1.-.50*dot(q,q)*1.35;if(uW>0.){vec2 w=v*vec2(3.2,2.)+vec2(uT*.5,-uT*.9);float n=vn(w)*.5+vn(w*2.3+7.)*.28+vn(w*5.1+3.)*.15+vn(w*11.)*.07;c=mix(c,mix(vec3(.60,.68,.80),vec3(.86,.90,.95),n),smoothstep(0.,.45,uW*1.5-.75*n-.30*v.y));}   // powder over the lens
+ if(uU>0.){vec2 w=v*vec2(3.4,2.)+vec2(sin(uT*1.7)*.35,-uT*1.3);float n=vn(w+vn(w*1.3-uT*.8)*1.6)*.55+vn(w*2.7+vn(w*2.1+uT)*1.2)*.30+vn(w*6.3-uT*2.)*.15,b=0.;for(int i=0;i<3;i++){float k=9.+float(i)*8.;vec2 q=vec2(v.x*1.78+.06*sin(uT*3.+v.y*9.+float(i)*2.),v.y-uT*(.55-.12*float(i)))*k,g=floor(q),f=fract(q)-.5-.3*vec2(h(g)-.5,h(g+7.)-.5);float r=.03+.13*pow(h(g+3.),3.),e=length(f);b+=step(.74,h(g+11.))*(smoothstep(r,r*.4,e)*.35+smoothstep(r*.45,0.,length(f-vec2(-.3,.4)*r))*.7)*smoothstep(.2,.7,n+.25);}
+  float up=smoothstep(-.1,1.1,v.y+.25*(n-.5));vec3 u=mix(vec3(.004,.030,.036),vec3(.045,.27,.26),up*up)+vec3(.30,.44,.42)*smoothstep(.50,.80,n)*(.25+.75*up)+vec3(.55,.75,.72)*b*(.35+.65*up);c=mix(c,u,smoothstep(0.,.5,uU*1.5-.6*n-.3*(1.-v.y)));}   // held under: green murk, torn foam and rising bubbles
  c*=1.+(h(gl_FragCoord.xy*.7+uT*61.)-.5)*.035;gl_FragColor=vec4(c,1.);}` });
   composer.addPass(grade); composer.addPass(new OutputPass()); composer.addPass(new FXAAPass()); let pr_ = Math.min(devicePixelRatio, 1.5);
   function resize(q = pr_) { pr_ = q; const w = innerWidth, h = innerHeight; renderer.setPixelRatio(q); renderer.setSize(w, h, false); composer.setPixelRatio(q); composer.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); pm.uniforms.uH.value = h * q / (2 * Math.tan(cam.fov * Math.PI / 360)); }
   resize(); addEventListener('resize', () => resize());
+  // --- the other sport: everything on the mountain steps aside for the sea, the peaks stay
+  const snowy = scene.children.filter(o => !o.isLight && ![sky, mount, puffs, sun.target, sun2.target].includes(o)), aim2 = c => { sun2.target.position.copy(c); sun2.position.copy(c).addScaledVector(SUN, 380); sun2.target.updateMatrixWorld(); sun2.shadow.needsUpdate = true; }; let surfing = false, ocean = null;
+  function sport(surf) { if (surf && !ocean) scene.add((ocean = createOcean({ SKYFN, SUN, U, det })).group); surfing = surf; last.set(1e9, 0, 0); aim2(new THREE.Vector3(0, 0, surf ? -5000 : 0)); for (const o of snowy) if (surf) { o.userData.was = o.visible; o.visible = false; } else o.visible = o.userData.was ?? o.visible; if (ocean) ocean.group.visible = surf; sk.scene.visible = !surf; mount.position.set(0, surf ? -120 : -820, 1300); for (let i = 0; i < N; i++) life[i] = 0; }
   const focus = new THREE.Vector3();
   function render(dt, center, fwd) {
+    if (surfing) { U.time.value += dt; grade.uniforms.uT.value = U.time.value % 10; focus.copy(center); placeSun(focus); updatePuffs(dt); sky.position.copy(cam.position); cam.updateMatrixWorld(); pm.uniforms.uB.value[0].copy(center).y += .7; pm.uniforms.uB.value[1].set(0, -9999, 0); pm.uniforms.uS.value.copy(SUN).transformDirection(cam.matrixWorldInverse); renderer.info.reset(); composer.render(dt); return; }
     U.time.value += dt; grade.uniforms.uT.value = U.time.value % 10; focus.copy(center).addScaledVector(fwd, 25); U.focus.value.copy(focus); placeSun(focus); updateForest(focus); updateLift(U.time.value); updatePuffs(dt); updateGates(dt); sky.position.copy(cam.position); cam.updateMatrixWorld(); [sk.scene, partner].forEach((g, i) => { const b = pm.uniforms.uB.value[i]; if (g.visible) g.getWorldPosition(b).y += .7; else b.set(0, -9999, 0); }); pm.uniforms.uS.value.copy(SUN).transformDirection(cam.matrixWorldInverse); renderer.info.reset(); composer.render(dt);
   }
-  return { THREE, scene, cam, renderer, skier: sk.scene, partner, wind, render, resize, puff, track, clearTracks, pairs, grade, get ratio() { return pr_; } };
+  return { THREE, scene, cam, renderer, sport, get sea() { return ocean; }, cloneSkier: () => { const c = clone(sk.scene); c.visible = true; return c; }, load, meshes, dress, skier: sk.scene, partner, wind, render, resize, puff, track, clearTracks, pairs, grade, get ratio() { return pr_; } };
 }
