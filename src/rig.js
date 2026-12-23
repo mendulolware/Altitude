@@ -136,7 +136,7 @@ root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.r
         const to = T.clone().add(off.clone().applyQuaternion(mid)); this.shoulder(n, sx, to);
         w = this.limb('uparm_' + n, 'foarm_' + n, wr, to, hint, this.elbow[n]); fd = w.clone().sub(b0.dp).normalize(); const fist = w.clone().addScaledVector(fd, .075);
         if (k && !i) { const c = ch; thread = v(sx * (TUCK.pit[0] + .20 * wide), TUCK.pit[1], TUCK.pit[2]).applyQuaternion(c.dq).add(c.dp).sub(fist).normalize(); pd.lerp(thread, k).normalize(); }
-        const own = [this.b['uparm_' + n].dp.clone().lerp(b0.dp, .20 * (1 - pad)), b0.dp.clone(), .050 + .005 * pad, true], all = [...solids, own], lim = lerp(-.80, -.94, Math.min(1, tk * 2.5)), go = this.clear(all, fist, pd, out, fd, lim); if (i === 3 || i === 6) this.free(all, fist, pd, out, fd, lim); if (go.length() < .002) break; off.add(go.applyQuaternion(midI).clampLength(0, .10));
+        const own = [this.b['uparm_' + n].dp.clone().lerp(b0.dp, .20 * (1 - pad) * Math.min(1, tk * 2.5)), b0.dp.clone(), lerp(.060, .050 + .005 * pad, Math.min(1, tk * 2.5)), true], all = [...solids, own], lim = lerp(-.80, -.94, Math.min(1, tk * 2.5)), go = this.clear(all, fist, pd, out, fd, lim); if (i === 3 || i === 6) this.free(all, fist, pd, out, fd, lim); if (go.length() < .002) break; off.add(go.applyQuaternion(midI).clampLength(0, .10));
       }
       if (was) { const from = was.clone().applyQuaternion(mid), g = from.angleTo(pd), top = 14 * dt; if (g > top && dt) pd.copy(from.applyAxisAngle(v().crossVectors(from, pd).normalize(), top)); }   // no wrist snaps
       this.aimed[n] = pd.clone().applyQuaternion(midI);

@@ -143,10 +143,10 @@ def binding(P):
         for y in(-.1,-.02,.05):d=smax(d,-cyl(Q,(sx*.018,y,.036),(sx*.018,y,.05),.0045),.001)
     return d
 PL=1.13
-def bow(t):return .13*sstep(.05,.42,t)*(1-sstep(.50,1.06,t))      # downhill poles wrap round the hips; src/rig.js collides with the same curve
+def bow(t):return .125*sstep(.05,.32,t)*np.clip((1.06-t)/.80,0,1)      # downhill poles wrap round the hips; src/rig.js collides with the same curve
 def pole(P):
     Q=P-HAND;Q[:,0]-=bow(-Q[:,2]);z=Q[:,2];r=np.hypot(Q[:,0],Q[:,1])
-    d=np.maximum(np.abs(z+PL/2-.06)-PL/2-.0,r-np.interp(z,[-PL,-.1],[.0058,.0088]))
+    d=np.maximum(np.abs(z+PL/2-.06)-PL/2-.0,r-np.interp(z,[-PL,-.1],[.0078,.0108]))
     g=np.maximum(np.abs(z)-.075,r-.0145-.0015*np.sin(z*330));d=smin(d,g,.003);d=smin(d,ell(Q,(0,0,.080),(.0175,.020,.011)),.006)
     bz=-PL+.115;bk=np.maximum(np.abs(z-bz-.12*np.clip(r-.01,0,1))-.003,r-.038);hole=np.sin(np.arctan2(Q[:,1],Q[:,0])*5);bk=np.maximum(bk,-np.maximum(np.maximum(.014-r,r-.030),-(hole-.1)*.02));d=np.minimum(d,smin(bk,np.maximum(np.abs(z-bz)-.014,r-.012),.004))
     return np.minimum(d,cone(Q,(0,0,-PL+.10),(0,0,-PL+.055),.0055,.0025))
@@ -230,7 +230,7 @@ def c_cuff(P):
 def c_bind(P):
     c,r,m=flat(P,INK*1.4,.38);Q=P-V(AX,0,0);mt=(np.abs(Q[:,0])>.041)&(Q[:,1]>.08);c[mt]=V(.6,.6,.62);m=np.where(mt,1.,m);c=mix(c,YEL,aa(np.abs(Q[:,1]-.205)-.03)*(Q[:,2]>.08));c=mix(c,WHT,aa(np.abs(Q[:,1]+.245)-.006)*(Q[:,2]>.06));return c,r,m
 def c_pole(P):
-    Q=P-HAND;Q[:,0]-=bow(-Q[:,2]);c,r,m=flat(P,V(.70,.71,.72),.24,.9);z=Q[:,2];rr=np.hypot(Q[:,0],Q[:,1]);g=(z>-.078)|(rr>.0105);c[g]=INK;r=np.where(g,.7,r);m=np.where(g,0.,m)
+    Q=P-HAND;Q[:,0]-=bow(-Q[:,2]);c,r,m=flat(P,V(.045,.05,.06),.26,.35);z=Q[:,2];rr=np.hypot(Q[:,0],Q[:,1]);g=(z>-.078)|(rr>.0135);c[g]=INK;r=np.where(g,.7,r);m=np.where(g,0.,m)
     for a,b in((-.34,.10),(-.62,.03)):
         k=np.abs(z-a)<b;c[k]=YEL;m=np.where(k,0.,m);r=np.where(k,.3,r)
     return c,r,m
