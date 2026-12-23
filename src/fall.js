@@ -48,12 +48,12 @@ export class Fall {
     }
   }
   /** Moves the point s of the way along a capsule. The middle of a shaft is not a weight of its own: it hands its share to the fist and the tip. */
-  push(e, s, n, k) { for (const [q, w] of [[e.a, 1 - s], [e.b, s]]) if (q.h) { q.h.p.addScaledVector(n, k * w * .58 * q.h.w); q.t.p.addScaledVector(n, k * w * .42 * q.t.w); q.p.addScaledVector(n, k * w * .5); } else q.p.addScaledVector(n, k * w * q.w); }
+  push(e, s, n, k) { for (const [q, w] of [[e.a, 1 - s], [e.b, s]]) if (q.h) { q.h.p.addScaledVector(n, k * w * .67 * q.h.w); q.t.p.addScaledVector(n, k * w * .33 * q.t.w); q.p.addScaledVector(n, k * w * .5); } else q.p.addScaledVector(n, k * w * q.w); }
   part() {
-    for (const m of this.bows) { D.copy(m.t.p).sub(m.h.p).normalize(); m.p.copy(m.h.p).addScaledVector(D, .42).addScaledVector(across(D, N_.copy(m.l.p).sub(m.r.p)), bow(.42)); }
+    for (const m of this.bows) { D.copy(m.t.p).sub(m.h.p).normalize(); m.p.copy(m.h.p).addScaledVector(D, .33).addScaledVector(across(D, N_.copy(m.l.p).sub(m.r.p)), bow(.33)); }
     for (const [e, f] of this.c) {
       D.copy(e.b.p).sub(e.a.p); const L = D.length() || 1e-6; D.divideScalar(L); const s = segs(e.a.p, D, L, f.a.p, f.b.p, P1, P2) / L; N_.copy(P1).sub(P2); const l = N_.length(), pen = e.r + f.r - l; if (pen <= 0 || l < 1e-5) continue; N_.divideScalar(l);
-      const u = P2.distanceTo(f.a.p) / (f.a.p.distanceTo(f.b.p) || 1), W = (q, x) => x * x * (q.h ? .34 * q.h.w + .18 * q.t.w : q.w), k = pen * .8 / (W(e.a, 1 - s) + W(e.b, s) + W(f.a, 1 - u) + W(f.b, u) + 1e-6); this.push(e, s, N_, k); this.push(f, u, N_, -k);
+      const u = P2.distanceTo(f.a.p) / (f.a.p.distanceTo(f.b.p) || 1), W = (q, x) => x * x * (q.h ? .45 * q.h.w + .11 * q.t.w : q.w), k = pen * .8 / (W(e.a, 1 - s) + W(e.b, s) + W(f.a, 1 - u) + W(f.b, u) + 1e-6); this.push(e, s, N_, k); this.push(f, u, N_, -k);
     }
   }
   hinge(a, b, c, f, min) { const x = b.p.clone().sub(a.p.clone().lerp(c.p, .5)).dot(f); if (x >= min) return; const k = (min - x) * .35; b.p.addScaledVector(f, k); a.p.addScaledVector(f, -k * .4); c.p.addScaledVector(f, -k * .4); }
@@ -69,7 +69,7 @@ export class Fall {
       const hd = B['hand_' + n], b0 = B['foarm_' + n], up = B['uparm_' + n], fore = hd.p.clone().sub(b0.p), wl = fore.length() - .075, wr = b0.p.clone().addScaledVector(fore, wl / fore.length()), T = L['hand' + n].clone().addScaledVector(to('foarm' + n, 'hand' + n).normalize(), -.075), pd = to('hand' + n, 'tip' + n).normalize(), out = across_.clone().multiplyScalar(sx), off = v(); let w, fd;
       for (let i = 0; i < 5; i++) {   // what the weights left touching is cleared by the same rule the skiing racer uses
         const t = T.clone().add(off); g.shoulder(n, sx, t); w = g.limb('uparm_' + n, 'foarm_' + n, wr, t, mid(n, 'uparm', 'foarm', 'hand'), g.elbow[n]); fd = w.clone().sub(b0.dp).normalize();
-        const fist = w.clone().addScaledVector(fd, .075), all = [...body, ...other, [up.dp.clone().lerp(b0.dp, .1), b0.dp.clone(), .058, true]], go = g.clear(all, fist, pd, out, fd, -.99); if (i === 2 || i === 4) g.free(all, fist, pd, out, fd, -.99); if (go.length() < .002) break; off.add(go.clampLength(0, .08));
+        const fist = w.clone().addScaledVector(fd, .075), all = [...body, ...other, [up.dp.clone().lerp(b0.dp, .1), b0.dp.clone(), .058, true]], go = g.clear(all, fist, pd, out, fd, -.99, .95); if (i === 2 || i === 4) g.free(all, fist, pd, out, fd, -.99, .95); if (go.length() < .002) break; off.add(go.clampLength(0, .08));
       }
       hd.dp.copy(w).addScaledVector(fd, .075); g.aim('hand_' + n, v(0, -1, 0), v(0, 0, 1), pd, fd); B['pole_' + n].dp.copy(hd.dp); g.aim('pole_' + n, v(0, -1, 0), v(sx, 0, 0), pd, across(pd, out)); { const m = g.root.matrix.clone().compose(g.root.position, g.root.quaternion, v(1, 1, 1)); for (const [q, at] of [[this.p['hand' + n], hd.dp.clone()], [this.p['tip' + n], hd.dp.clone().add(pd)]]) { const s = at.applyMatrix4(m).sub(q.p).multiplyScalar(.5); q.p.add(s); q.o.add(s); } }   // and handed back, so the next step starts clear
       other = [[up.dp.clone(), b0.dp.clone(), .055], [b0.dp.clone(), hd.dp.clone(), .055]];

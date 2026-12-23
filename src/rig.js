@@ -16,7 +16,7 @@ export function segs(h, d, L, a, b, p, k) {
 }
 const P_ = v(), K_ = v();
 // Downhill poles are bent to wrap the hips: how far the shaft bows off its axis, t metres below the fist, and the same curve as four straight pieces for collisions. blender/skier.py models it.
-export const sst = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, bow = t => .13 * sst(.05, .42, t) * (1 - sst(.50, 1.06, t)), NODE = [0, .20, .40, .68, POLE], BIT = NODE.slice(1).map(() => ({ o: v(), d: v(), L: 0 }));
+export const sst = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, bow = t => .125 * sst(.05, .32, t) * clamp((1.06 - t) / .80, 0, 1), NODE = [0, .15, .24, .34, POLE], BIT = NODE.slice(1).map(() => ({ o: v(), d: v(), L: 0 }));
 function bend(h, d, o) { for (let i = 0; i < 4; i++) { const a = NODE[i], b = NODE[i + 1], q = BIT[i]; q.o.copy(h).addScaledVector(d, a).addScaledVector(o, bow(a)); q.d.copy(d).multiplyScalar(b - a).addScaledVector(o, bow(b) - bow(a)); q.L = q.d.length(); q.d.divideScalar(q.L); } return BIT; }
 const O_ = v(); export const across = (d, out) => O_.copy(out).addScaledVector(d, -out.dot(d)).normalize();
 export class Rig {
@@ -58,7 +58,7 @@ root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.r
     this.child('clav_' + n, 'chest', c.dq.clone().multiply(q().setFromAxisAngle(Y, -sx * .30 * fw)).multiply(q().setFromAxisAngle(Z, sx * .55 * up))); this.child('uparm_' + n, 'clav_' + n);
   }
   /** Turns the pole d (from fist h) away from every solid it would cut through; returns how far the fist itself still has to move. */
-  clear(S, h, d, out, fd, lim) {
+  clear(S, h, d, out, fd, lim, hi = .45) {
     const push = v(), n = v(), p = v(), k = v();
     for (let i = 0; i < 16; i++) {
       push.set(0, 0, 0); let worst = 0; const B = bend(h, d, across(d, out));
@@ -67,7 +67,7 @@ root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.r
         const o = arm ? 0 : Math.min(0, n.dot(out)); if (!arm) n.addScaledVector(out, .02 + Math.max(0, r - dist) * .5 - 2 * o + (trunk || 0) * dist); n.normalize(); const pen = R - dist - o; worst = Math.max(worst, pen);   // always out on its own side
         if (e > .16) d.addScaledVector(n, pen / e * .9); else push.addScaledVector(n, pen);
       }
-      d.normalize(); const c = d.dot(fd); if (c < lim || c > .45) { const q = d.clone().addScaledVector(fd, -c).normalize(), e = clamp(c, lim, .45); d.copy(q).multiplyScalar(Math.sqrt(1 - e * e)).addScaledVector(fd, e); }   // a wrist only bends so far
+      d.normalize(); const c = d.dot(fd); if (c < lim || c > hi) { const q = d.clone().addScaledVector(fd, -c).normalize(), e = clamp(c, lim, hi); d.copy(q).multiplyScalar(Math.sqrt(1 - e * e)).addScaledVector(fd, e); }   // a wrist only bends so far
       if (worst < .002) break; if (i > 5) push.addScaledVector(out, worst * .35);
     }
     return push;
@@ -75,40 +75,39 @@ root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.r
   /** How deep the pole h + d t is in the solids: summed, so one deep cut never hides behind another. */
   depth(S, h, d, out) { let s = 0; const B = bend(h, d, across(d, out)); for (let i = 0; i < S.length; i++) { const q = S[i]; let l = 9; for (let j = 0; j < 4; j++) { segs(B[j].o, B[j].d, B[j].L, q[0], q[1], P_, K_); l = Math.min(l, P_.distanceTo(K_)); } s += Math.max(0, q[2] + .012 - l); } return s; }
   /** When turning step by step gets stuck between two solids, look at the whole cone the wrist can reach. */
-  free(S, h, d, out, fd, lim) {
+  free(S, h, d, out, fd, lim, hi = .1) {
     let best = this.depth(S, h, d, out); if (best < .004) return; const e1 = v().crossVectors(fd, Math.abs(fd.y) < .9 ? Y : X).normalize(), e2 = v().crossVectors(fd, e1), c = v(), d0 = d.clone(); best += .004;
-    for (let i = 0; i < 5; i++) for (let j = 0; j < 20; j++) { const e = lerp(lim, .1, i / 4), a = j * Math.PI / 10, m = Math.sqrt(1 - e * e); c.copy(fd).multiplyScalar(e).addScaledVector(e1, m * Math.cos(a)).addScaledVector(e2, m * Math.sin(a)); const s = this.depth(S, h, c, out) + .03 * (1 - c.dot(d0)); if (s < best) { best = s; d.copy(c); } }
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 20; j++) { const e = lerp(lim, hi, i / 4), a = j * Math.PI / 10, m = Math.sqrt(1 - e * e); c.copy(fd).multiplyScalar(e).addScaledVector(e1, m * Math.cos(a)).addScaledVector(e2, m * Math.sin(a)); const s = this.depth(S, h, c, out) + .03 * (1 - c.dot(d0)); if (s < best) { best = s; d.copy(c); } }
   }
   update(dt, sim) {
-    const s = this.s; this.t += dt; const T0 = this.t, crash = sim.state === 'crash', c = crash ? Math.min(1, sim.crashT * 4) : 0, done = sim.state === 'done' && sim.speed < 9, idle = sim.state === 'ready', u = sim.speed;
+    const s = this.s; this.t += dt; const T0 = this.t, crash = sim.state === 'crash', done = sim.state === 'done' && sim.speed < 9, idle = sim.state === 'ready', u = sim.speed;
     if (this.seen === 'crash' && !crash) { this.rise = 0; this.loose = null; for (const n of ['L', 'R']) for (const k of this.hand[n]) k.v = 0; } if (crash && this.seen !== 'crash') this.release(sim); this.seen = sim.state;
-    if (crash) { (this.fallen ||= new Fall(this, sim)).step(dt, sim); this.fallen.wear(); this.fold = 0; this.aimed.L = this.aimed.R = null; return this.write(dt); } this.fallen = null; this.rise += dt; const up = 1 - clamp(this.rise / 1.1, 0, 1) ** .6;
+    if (crash) { (this.fallen ||= new Fall(this, sim)).step(dt, sim); this.fallen.wear(); this.fold = 0; this.aimed.L = this.aimed.R = null; return this.write(dt); } this.fallen = null; this.rise += dt; const up = 1 - sst(.15, 1.25, this.rise);
     const tuck = s.tuck.to(sim.tuck * (sim.air ? .35 : 1), dt), brake = s.brake.to(sim.brake * Math.min(1, u / 5), dt), air = s.air.to(sim.air ? 1 : 0, dt), sb = sim.side * brake, G = 9.81;
     // Lean = where gravity and the turning force balance. A hockey stop leans back against the slide.
     const lean = s.lean.to(clamp(Math.atan2(sim.lat, Math.max(sim.N, 5)), -1.08, 1.08) * (sim.air ? .3 : 1) * (1 - brake) - sb * .50 * Math.min(1, u / 9), dt), al = Math.abs(lean), side = Math.sign(lean) || 1, ski = s.ski.to(sim.air ? lean * .5 : lerp(lean, sim.edge, .4) * (1 - brake) - sb * .62, dt), jolt = clamp(sim.load - 1, -1, 2.5);
     // Pole plant: starts as the edges change, on the inside of the new turn.
-    if (!sim.air && !crash && u > 5 && Math.sign(sim.edge) !== this.was && Math.abs(sim.edge) > .10) { if (this.was && sim.tuck < .5) this.plant = { side: sim.edge > 0 ? -1 : 1, t: 0 }; this.was = Math.sign(sim.edge); } this.plant.t += dt; const pt = this.plant.t, reach = bell(pt, .13, .11), sweep = bell(pt, .34, .13);
+    if (!sim.air && u > 5 && Math.sign(sim.edge) !== this.was && Math.abs(sim.edge) > .10) { if (this.was && sim.tuck < .5) this.plant = { side: sim.edge > 0 ? -1 : 1, t: 0 }; this.was = Math.sign(sim.edge); } this.plant.t += dt; const pt = this.plant.t, reach = bell(pt, .13, .11), sweep = bell(pt, .34, .13);
     const buzz = clamp((u - 5) / 25, 0, 1) * (1 - air) * (1 + sim.off + brake), n1 = (Math.sin(T0 * 43) + Math.sin(T0 * 67 + 2)) * .0035 * buzz, n2 = (Math.sin(T0 * 51 + 1) + Math.sin(T0 * 37)) * .0045 * buzz, breath = Math.sin(T0 * (idle || done ? 2.1 : 3.4)) * (idle || done ? .010 : .005);
-    const ball = clamp(Math.abs(sim.flipV) / 6, 0, 1), grab = sim.grab; const h = s.h.to(clamp(sim.leg - .20 * ball - .16 * grab + .085 + .035 * reach + (idle ? .035 : 0) + (done ? .10 : 0) - .14 * tuck - .22 * up - .17 * air * (1 - ball), .48, 1.01), dt) * (1 - c) + .84 * c + n1 * .6;
+    const ball = clamp(Math.abs(sim.flipV) / 6, 0, 1), grab = sim.grab; const h = s.h.to(clamp(sim.leg - .20 * ball - .16 * grab + .085 + .035 * reach + (idle ? .035 : 0) + (done ? .10 : 0) - .14 * tuck - .32 * up - .17 * air * (1 - ball), .48, 1.01), dt) + n1 * .6;
     const rz = a => q().setFromAxisAngle(Z, a), rx = a => q().setFromAxisAngle(X, a), ry = a => q().setFromAxisAngle(Y, a);
     // --- skis and boots: wider and staggered as the lean grows, tips following the flight path in the air
     const st = lerp(.140 + .085 * Math.sin(al) + .03 * brake, .17, air), split = side * .15 * Math.sin(al) * (1 - brake), pit = s.pitch.to(sim.air ? clamp(-Math.atan2(sim.vy, Math.hypot(sim.vx, sim.vz)) * .55 - .10, -.35, .45) : 0, dt);
     for (const [n, sx] of [['L', 1], ['R', -1]]) {
       const inn = sx * side < 0, a = ski * (inn ? .95 : 1.02), pos = v(sx * st, .036 * Math.abs(Math.sin(a)) - .003 * (1 - air) + air * (.04 + sx * .025) + n1 * sx * .5 + (inn ? .012 * al : 0), sx * split * -1 + air * sx * .05), dq = rz(a).multiply(rx(pit + n2 * .5 + air * sx * .05)).multiply(ry(sx * (-.010 - .035 * air) + side * (inn ? -.035 : 0) * al));
-      if (crash) { const f = sim.crashT * 6 + sx * 1.3, k = Math.min(1, sim.tumbleV / 4); pos.add(v(sx * .10 * c, c * (.02 + .20 * k * Math.sin(f)), c * (sx * .16 + .18 * k * Math.cos(f)))); dq.multiply(ry(sx * -.5 * c)).multiply(rx(c * (.35 + .3 * k * Math.sin(f)))); }
       const f = this.b['foot_' + n]; f.dq.copy(dq); f.dp.copy(pos); const b = this.b['ski_' + n]; if (b) { b.dq.copy(dq); b.dp.copy(pos); }
     }
     // --- trunk: hips drop inside, the spine angles back over the outside ski, shoulders stay toward the fall line
     const fold = clamp((.86 - h) / .42, 0, 1), fa = s.fa.to(clamp(sim.fwd * .012, -.12, .05), dt), P = v(0, h, -.085 - .10 * fold - .05 * tuck + fa * .4).applyQuaternion(rz(lean * .94));
     const fall = clamp(wrap(-sim.yaw), -1, 1) * .34 * (1 - brake) * (1 - air) * (idle || done ? 0 : 1), tw = s.tw.to(fall + lean * .20 - sb * .92 + (this.plant.side * -.10 * sweep), dt);
     const pq = rz(lean * .80).multiply(ry(tw * .38)).multiply(rx(.22 + .34 * fold + .10 * tuck + (done ? .04 : 0) + .12 * air)); this.put('pelvis', P, pq);
-    const bend = s.bend.to(lerp(.50 + .42 * fold, 1.32, tuck) + .10 * al + .34 * air + .55 * ball + .30 * grab - .10 * brake - fa * .8 - (idle ? .20 : 0) - (done ? .34 : 0) + .35 * up + .05 * reach, dt, jolt * 14) + (crash ? c * (.15 + .3 * Math.sin(sim.crashT * 5)) : 0);
+    const bend = s.bend.to(lerp(.50 + .42 * fold, 1.32, tuck) + .10 * al + .34 * air + .55 * ball + .30 * grab - .10 * brake - fa * .8 - (idle ? .20 : 0) - (done ? .34 : 0) + .35 * up + .05 * reach, dt, jolt * 14);
     const cq = rz(lean * .44).multiply(ry(tw)).multiply(rx(bend + n2 + breath)); this.child('spine', 'pelvis', pq.clone().slerp(cq, .5)); this.child('chest', 'spine', cq);
     // Eyes go to the next gate well before the body does, and the head stays nearly level.
     const g = gates[sim.next], gy = g && !idle ? clamp(wrap(Math.atan2(g.x - sim.x, Math.max(6, g.z - sim.z)) - sim.yaw - sb * 1.12), -1, 1) : done ? .55 * Math.sin(T0 * .8) : .25 * Math.sin(T0 * .5), look = s.look.to(gy, dt);
-    const hq = rz(lean * .12).multiply(ry(crash ? tw : lerp(tw, look, .85))).multiply(rx(lerp(.10, .02, tuck) + n1 + breath * .5 + (crash ? .3 : 0))); this.child('neck', 'chest', cq.clone().slerp(hq, .5)); this.child('head', 'neck', hq);
+    const hq = rz(lean * .12).multiply(ry(lerp(tw, look, .85))).multiply(rx(lerp(.10, .02, tuck) + n1 + breath * .5)); this.child('neck', 'chest', cq.clone().slerp(hq, .5)); this.child('head', 'neck', hq);
     // --- limbs: a hard turn opens the tuck, as it does on a real racer
-    this.folded = !this.fp && !crash && this.rise > 1.1 && tuck > (this.folded ? .25 : .40) && al < (this.folded ? .55 : .35); this.fold = clamp((this.fold || 0) + (this.folded ? 1 : crash ? -3 : -1) * dt / .50, 0, 1);   // all in or all out: a half tuck drags the poles across the legs
+    this.folded = !this.fp && this.rise > 1.1 && tuck > (this.folded ? .25 : .40) && al < (this.folded ? .55 : .35); this.fold = clamp((this.fold || 0) + (this.folded ? 1 : -1) * dt / .50, 0, 1);   // all in or all out: a half tuck drags the poles across the legs
     const tk = this.fold * this.fold * (3 - 2 * this.fold), mid = rz(lean * .50).multiply(ry(tw * .9));
     for (const [n, sx] of [['L', 1], ['R', -1]]) {
       const an = v(sx * .14, .17, 0), ft = this.b['foot_' + n], inn = sx * side < 0 ? 1 : 0; this.child('thigh_' + n, 'pelvis'); const ankle = an.clone().sub(ft.p).applyQuaternion(ft.dq).add(ft.dp);
@@ -122,16 +121,15 @@ root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.r
       const pl = this.plant.side === sx ? 1 : 0, bal = air * (.05 * Math.sin(T0 * 5.3 + sx) + .04 * Math.sin(T0 * 3.1 + sx * 2));
       const T = v(sx * lerp(lerp(.36 + .05 * al, .118, tk), lerp(.52, .43, air), Math.max(air, brake * .8)), lerp(lerp(.16, .225, tk), .16, air) + inn * al * .15 - (1 - inn) * al * .06 + bal, lerp(lerp(.40, .622, tk), .44, air) + (inn ? .06 : -.03) * al);
       T.x -= sx * .05 * pl * reach; T.y += pl * (.10 * bell(pt, .04, .08) - .05 * sweep); T.z += pl * (.17 * reach - .16 * sweep); if (idle) T.set(sx * .30, .05 + breath, .36); if (done) T.set(sx * (.44 + .03 * Math.sin(T0 * 5)), .84 + .07 * Math.sin(T0 * 5.4 + sx), .10);
-      if (crash) { const k = .4 + .6 * Math.min(1, sim.tumbleV / 4); T.lerp(v(sx * (.42 + .16 * k * Math.sin(sim.crashT * 9 + sx)), .30 + .32 * k * Math.sin(sim.crashT * 7 + sx * 2), .18 + .28 * k * Math.cos(sim.crashT * 8 + sx)), c); }
       const H = this.hand[n]; T.set(H[0].to(T.x, dt, sim.lat * 1.6 * (sim.air ? 0 : 1)), H[1].to(T.y, dt, -jolt * 20), H[2].to(T.z, dt, -sim.fwd * 1.2)); T.applyQuaternion(mid).add(P); if (sx < 0 && grab > .02) T.lerp(v(-.13, .20, -.10).applyQuaternion(ft.dq).add(ft.dp), grab); if (ball > .02 && !grab) T.lerp(v(sx * .20, .02, .42).applyQuaternion(mid).add(P), ball * .8);
       const b0 = this.b['foarm_' + n], hd = this.b['hand_' + n], fore = hd.p.clone().sub(b0.p), wl = fore.length() - .075, wr = b0.p.clone().addScaledVector(fore, wl / fore.length());
       const hint = v(sx * lerp(.75, .494, tk), lerp(-.62, -.679, tk), lerp(-.42, -1.184, tk)).applyQuaternion(mid);
       const pd = v(sx * .14, -.70, -.70 - .02 * u * (1 - air)).lerp(v(sx * .16, -.16, -1), tk).lerp(v(sx * .45, -.42, -.80), air * .8); if (pl) pd.lerp(v(sx * .10, -.95, .34), Math.min(1, reach * 1.1)).lerp(v(sx * .12, -.80, -.62), sweep * .5);
-      pd.add(v(H[0].v * -.05, 0, H[2].v * -.09)); if (idle) pd.set(sx * .10, -.985, -.06); if (done) pd.set(sx * .30, .80, -.5 + .1 * Math.sin(T0 * 5)); if (crash) pd.lerp(v(sx, .4 * Math.sin(sim.crashT * 8), .5 * Math.cos(sim.crashT * 6)), c);
+      pd.add(v(H[0].v * -.05, 0, H[2].v * -.09)); if (idle) pd.set(sx * .10, -.985, -.06); if (done) pd.set(sx * .9, -.1, -.5).lerp(v(sx * .30, .80, -.5 + .1 * Math.sin(T0 * 5)), sst(.35, .75, H[1].x));
       pd.applyQuaternion(mid).normalize();
       const k = clamp((tk - .3) / .55, 0, 1) ** 2 * (3 - 2 * clamp((tk - .3) / .55, 0, 1)), ch = this.b.chest;   // tucked hands ride on the chest, whatever the hips do
       const wide = 4 * k * (1 - k); if (k) { T.lerp(v(sx * TUCK.hand[0], TUCK.hand[1], TUCK.hand[2]).applyQuaternion(ch.dq).add(ch.dp), k).addScaledVector(out, .20 * wide); hint.lerp(v(sx * TUCK.elbow[0], TUCK.elbow[1], TUCK.elbow[2]).applyQuaternion(ch.dq), k); }
-      if (this.fp && !crash && !done) T.set(sx * (.28 - .11 * tuck), -.29 + .06 * tuck, .43).add(this.b.head.dp);   // seen through the goggles, hands are held out where the racer can see them
+      if (this.fp && !done) T.set(sx * (.28 - .11 * tuck), -.29 + .06 * tuck, .43).add(this.b.head.dp);   // seen through the goggles, hands are held out where the racer can see them
       // Ease the wrist, then let the solids have the last word; what the wrist cannot give, the arm does.
       const was = this.aimed[n], ease = 1 - Math.exp(-26 * dt), off = this.shift[n].multiplyScalar(Math.exp(-6 * dt)); if (was) pd.lerp(was.clone().applyQuaternion(mid), 1 - ease).normalize(); let w, fd;
       let thread = null; for (let i = 0; i < 7; i++) {

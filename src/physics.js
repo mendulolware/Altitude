@@ -16,7 +16,7 @@ export class Sim {
   constructor() { this.reset(); }
   reset() {
     Object.assign(this, { x: 0, z: 0, y: 0, vx: 0, vy: 0, vz: 0, yaw: 0, edge: 0, edgeV: 0, skid: 0, speed: 0, lat: 0, N: G, load: 1, leg: .84, cy: 0, air: false, airT: 0, spin: 0, spinV: 0, flip: 0, flipV: 0, grab: 0, grabT: 0, style: 0, charge: 0, tuck: 0, brake: 0, side: 1, squash: 0, fwd: 0,
-      state: 'ready', t: 0, pen: 0, next: 0, res: gates.map(() => 0), crashT: 0, tumble: 0, tumbleV: 0, off: 0, n: [0, 1, 0], events: [], top: 0, falls: 0 }); this.place(0, 0);
+      state: 'ready', t: 0, pen: 0, next: 0, res: gates.map(() => 0), crashT: 0, off: 0, n: [0, 1, 0], events: [], top: 0, falls: 0 }); this.place(0, 0);
   }
   /** Stand at x, z facing yaw and moving at v along the snow. */
   place(x, z, yaw = 0, v = 0) {
@@ -26,19 +26,18 @@ export class Sim {
   start() { if (this.state === 'ready') { this.state = 'run'; this.place(this.x, this.z, 0, 4.5); } }
   get time() { return this.t + this.pen; }
   emit(type, v) { this.events.push({ type, v }); }
-  crash() { if (this.state !== 'run') return; this.state = 'crash'; this.crashT = 0; this.falls++; this.air = false; this.charge = 0; this.tumble = 0; this.tumbleV = Math.min(11, this.speed * .55); this.cy = this.y + .35; this.flip = this.flipV = this.grab = 0; this.emit('crash', this.speed); }
+  crash() { if (this.state !== 'run') return; this.state = 'crash'; this.crashT = 0; this.falls++; this.air = false; this.charge = 0; this.cy = this.y + .35; this.flip = this.flipV = this.grab = 0; this.emit('crash', this.speed); }
   respawn() { const z = Math.max(0, this.z - 6), c = centre(z); this.place(clamp(this.x, c - 9, c + 9), z, Math.atan2(centre(z + 10) - c, 10), 5); this.state = 'run'; this.emit('up'); }
-  /** A thrown body: gravity, bounces, then snow friction. `tumble` is how far it has rolled. */
+  /** A thrown body: gravity, bounces, then snow friction. src/fall.js rolls the limbs. */
   slide(dt) {
     this.crashT += dt; this.vy -= G * dt; const nx = this.x + this.vx * dt, nz = this.z + this.vz * dt;
     if (hit(nx, this.y, nz, .5)) { this.vx *= -.25; this.vz *= -.25; } else { this.x = nx; this.z = nz; }
     this.y += this.vy * dt; const h = height(this.x, this.z), n = normal(this.x, this.z, this.n);
     if (this.y <= h) {
       this.y = h; const vn = this.vx * n[0] + this.vy * n[1] + this.vz * n[2], b = vn < -1.5 ? -1.28 * vn : -vn, N = G * n[1] + Math.max(0, -vn) * 1.2; if (vn < 0) { this.vx += n[0] * b; this.vy += n[1] * b; this.vz += n[2] * b; }
-      const u = Math.hypot(this.vx, this.vy, this.vz), k = u > .05 ? Math.max(0, 1 - (.62 * N + .05 * u * u) * dt / u) : 0; this.vx *= k; this.vy *= k; this.vz *= k; this.tumbleV += (Math.min(9, u * .5) * (u > 6 ? 1 : 0) - this.tumbleV) * 2.4 * dt;
+      const u = Math.hypot(this.vx, this.vy, this.vz), k = u > .05 ? Math.max(0, 1 - (.62 * N + .05 * u * u) * dt / u) : 0; this.vx *= k; this.vy *= k; this.vz *= k;
     }
-    if (this.speed < 6) { const rest = this.side * Math.PI / 2; this.tumble += (rest + Math.round((this.tumble - rest) / (2 * Math.PI)) * 2 * Math.PI - this.tumble) * 3.2 * dt; }   // ends up on the back
-    this.tumble += this.tumbleV * dt; this.speed = Math.hypot(this.vx, this.vy, this.vz); this.cy = this.y + .35; this.gate(); if (this.crashT > 2.4) this.respawn();
+    this.speed = Math.hypot(this.vx, this.vy, this.vz); this.cy = this.y + .35; this.gate(); if (this.crashT > 2.4) this.respawn();
   }
   step(inp) {
     const dt = DT; if (this.state === 'ready') return;
