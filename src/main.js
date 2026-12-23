@@ -4,7 +4,7 @@ import { Rig } from './rig.js';
 import { Partner } from './partner.js';
 import { Audio } from './audio.js';
 import * as W from './world.js';
-import { createSurf, printReef } from './surf/index.js';
+import { createSurf, printReef } from './surf/index.js'; import { buoyAt } from './surf/wave.js';
 const $ = s => document.querySelector(s), body = document.body, KM = 3.6, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const store = { get() { try { return JSON.parse(localStorage.getItem('fall-line-best')); } catch { return null; } }, set(v) { try { localStorage.setItem('fall-line-best', JSON.stringify(v)); } catch { /* private mode: the best time lasts for this visit only */ } } };
@@ -78,7 +78,7 @@ function duel() {
 function chat(t) { $('#chat').textContent = t; $('#chat').hidden = !t; clearTimeout(chat.t); chat.t = setTimeout(() => $('#chat').hidden = true, 6000); }
 function join(on) { joined = on; S.partner.visible = on; $('#gap').hidden = !on; if (mode !== 'play') { pal.reset(); them.snap = true; } duel(); }
 /** What Claude calls from outside the page. */
-window.partner = { join(plan = []) { if (sport === 'surf') return { joined: false, reason: 'Claude can only ride along on the ski run. Pick Ski first.' }; pal.plan(plan); join(true); return this.look(); }, leave() { join(false); }, plan: l => pal.plan(l), drive: o => pal.drive(o), say: chat, look: () => sport === 'surf' ? { mode, sport, joined, me: { state: surf.sim.state, m: Math.round(surf.W.zb), kmh: Math.round(surf.sim.speed * KM), time: +surf.sim.t.toFixed(2), mark: +surf.sim.mark.toFixed(1), falls: surf.sim.falls, air: surf.sim.air, barrel: surf.sim.inTube } } : { mode, sport, joined, ...pal.look(sim) } };
+window.partner = { join(plan = []) { if (sport === 'surf') return { joined: false, reason: 'Claude can only ride along on the ski run. Pick Ski first.' }; pal.plan(plan); join(true); return this.look(); }, leave() { join(false); }, plan: l => pal.plan(l), drive: o => pal.drive(o), say: chat, look: () => sport === 'surf' ? { mode, sport, joined, me: { state: surf.sim.state, m: Math.round(surf.W.zb), kmh: Math.round(surf.sim.speed * KM), time: +surf.sim.t.toFixed(2), left: +surf.sim.left.toFixed(1), dist: Math.round(surf.sim.dist), hits: surf.sim.hits, missed: surf.sim.miss, x: +surf.sim.x.toFixed(1), falls: surf.sim.falls, air: surf.sim.air, barrel: surf.sim.inTube }, nextBuoys: [0, 1, 2].map(k => { const q = buoyAt(surf.sim.next + k); return { m: Math.round(q.z - surf.sim.z), x: +q.x.toFixed(1), pass: q.over ? 'above' : 'below' }; }) } : { mode, sport, joined, ...pal.look(sim) } };
 function finish(t) {
   duel();
   const nb = !best || t < best.t; $('#stampT').textContent = fmt(t); const miss = sim.res.filter(r => r < 0).length; $('#stampN').textContent = nb ? 'New best' : `${(t - best.t).toFixed(2)} s off your best`;

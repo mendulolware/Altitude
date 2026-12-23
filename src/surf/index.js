@@ -1,42 +1,50 @@
-// The surfing half of the game: one ride on one wave, judged out of ten. main.js hands over the frame while this sport is picked.
+// The surfing half of the game: one ride on one wave, against a clock that buoys and tricks keep feeding. main.js hands over the frame while this sport is picked.
 import * as THREE from 'three';
 import { Surf, surfer, DT } from './physics.js';
 import { SurfRig } from './rig.js';
-import { sst, LEN, TUBES } from './wave.js';
+import { sst, tubeAt, buoyAt } from './wave.js'; import { createBuoys } from './buoys.js';
 import { SUN } from '../scene.js'; import surferGLB from '../../assets/surfer.glb'; import boardGLB from '../../assets/board.glb';
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), R = () => Math.random() - .5, KM = 3.6;
-const store = { get() { try { return +localStorage.getItem('fall-line-surf') || 0; } catch { return 0; } }, set(v) { try { localStorage.setItem('fall-line-surf', v); } catch { /* private mode: kept for this visit only */ } } };
+const store = { get() { try { return +localStorage.getItem('fall-line-surf-m') || 0; } catch { return 0; } }, set(v) { try { localStorage.setItem('fall-line-surf-m', v); } catch { /* private mode: kept for this visit only */ } } };
+const m = v => Math.round(v).toLocaleString('en') + ' m', MAP = 760, AHEAD = 170;   // metres shown on the ticket and on the strip beside the ride
 let best = store.get();
-const showBest = $ => { $('#wbest').textContent = best ? best.toFixed(1) : 'None yet'; }, wob = z => 9 * Math.sin(z / 95) + 4 * Math.sin(z / 37 + 1);
-/** The break seen from above, for the ticket and for the line at the side of the screen: the curl's path, widened where it throws. */
+const showBest = $ => { $('#wbest').textContent = best ? m(best) : 'None yet'; }, wob = z => 9 * Math.sin(z / 95) + 4 * Math.sin(z / 37 + 1);
+const tubes = (a, b) => { const o = []; for (let k = 0; ; k++) { const [z, w] = tubeAt(k); if (z - w * .75 > b) return o; if (z + w * .75 > a) o.push([Math.max(a, z - w * .75), Math.min(b, z + w * .75)]); } }, buoys = (a, b) => { const o = []; for (let i = 0; ; i++) { const q = buoyAt(i); if (q.z > b) return o; if (q.z > a) o.push(q); } }, cone = up => up ? 'M-10 8H10L0 -9Z' : 'M-10 -8H10L0 9Z';
+/** The first stretch of the break seen from above, for the ticket: the curl's path, widened where it throws, running off the paper. */
 export function printReef($) {
-  const line = (x0, y0, h, k, a = 0, b = LEN) => { let d = ''; for (let i = 0; i <= 60; i++) { const z = a + (b - a) * i / 60; d += `${i ? 'L' : 'M'}${(x0 + wob(z) * k).toFixed(1)} ${(y0 + h * z / LEN).toFixed(1)}`; } return d; };
-  let c = ''; for (let i = 0; i < 9; i++) c += `<path d="${line(6 + i * 18, -20, 280, .5 + i * .17)}" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width=".8"/>`; const tubes = f => TUBES.map(([z, w]) => f(z - w * .75, z + w * .75)).join('');
-  $('#reef').innerHTML = c + `<path d="${line(76, 8, 224, 1.5)}" fill="none" stroke="#fff" stroke-width="5"/>` + tubes((a, b) => `<path d="${line(76, 8, 224, 1.5, a, b)}" fill="none" stroke="#fff" stroke-width="17" stroke-linecap="round"/><path d="${line(76, 8, 224, 1.5, a, b)}" fill="none" stroke="var(--y)" stroke-width="11" stroke-linecap="round"/>`);
-  $('#wline svg').innerHTML = `<path class="b" d="${line(30, 10, 580, 1)}"/>` + tubes((a, b) => `<path class="t" d="${line(30, 10, 580, 1, a, b)}"/><path class="u" d="${line(30, 10, 580, 1, a, b)}"/>`) + `<path class="p" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" d="${line(30, 10, 580, 1)}"/><path class="m" d="M-11 -9L11 -9L0 9Z"/>`;
-  $('#wlen').textContent = LEN + ' m'; $('#wface').textContent = '3\u20134 m'; $('#wtubes').textContent = TUBES.length; showBest($);
+  const line = (x0, k, a = 0, b = MAP * 1.1) => { let d = ''; for (let i = 0; i <= 60; i++) { const z = a + (b - a) * i / 60; d += `${i ? 'L' : 'M'}${(x0 + wob(z) * k).toFixed(1)} ${(8 + 232 * z / MAP).toFixed(1)}`; } return d; };
+  let c = ''; for (let i = 0; i < 9; i++) c += `<path d="${line(6 + i * 18, .5 + i * .17, -100)}" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width=".8"/>`;
+  $('#reef').innerHTML = c + `<path d="${line(76, 1.5)}" fill="none" stroke="#fff" stroke-width="5"/>` + tubes(0, MAP * 1.1).map(([a, b]) => `<path d="${line(76, 1.5, a, b)}" fill="none" stroke="#fff" stroke-width="17" stroke-linecap="round"/><path d="${line(76, 1.5, a, b)}" fill="none" stroke="var(--y)" stroke-width="11" stroke-linecap="round"/>`).join('') + buoys(0, MAP).map(q => `<path fill="${q.over ? 'var(--over)' : 'var(--under)'}" stroke="#fff" stroke-width="1.6" transform="translate(${(76 + wob(q.z) * 1.5 + (q.over ? -15 : 15)).toFixed(1)} ${(8 + 232 * q.z / MAP).toFixed(1)})scale(.6)" d="${cone(q.over)}"/>`).join('');
+  $('#wline svg').innerHTML = '<path class="b"/><path class="p"/>' + '<path class="t"/><path class="u"/>'.repeat(3) + '<path class="c"/>'.repeat(9) + '<path class="m" d="M-11 -9L11 -9L0 9Z"/>'; showBest($);
 }
 export async function createSurf({ S, $, say, audio, setMode, calm }) {
   const model = await loadRider(S);
-  const sim = new Surf(), W = sim.wave, sea = S.sea, root = model.root, rig = new SurfRig(root, model.sole), rq = new THREE.Quaternion(), board = model.board; sea.group.add(root, board);
-  let acc = 0, clock = 0, count = 0, countT = 0, endT = 0, snap = true, camSnap = true, view = 0, shake = 0, fov = 58, roll = 0, wipe = 0, orbit = null, inside = 0; const camP = new THREE.Vector3(), camL = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tmp = new THREE.Vector3(), eye = new THREE.Vector3(), head = up.clone();
+  const sim = new Surf(), W = sim.wave, sea = S.sea, root = model.root, rig = new SurfRig(root, model.sole), rq = new THREE.Quaternion(), board = model.board; const marks = createBuoys(THREE); sea.group.add(root, board, marks.group);
+  let acc = 0, clock = 0, count = 0, countT = 0, endT = 0, flash = 0, told = 0, tick = 10, snap = true, camSnap = true, view = 0, shake = 0, fov = 58, roll = 0, wipe = 0, orbit = null, inside = 0; const camP = new THREE.Vector3(), camL = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tmp = new THREE.Vector3(), eye = new THREE.Vector3(), head = up.clone();
   const mist = (x, y, z, vx, vy, vz, size, a, t) => S.puff(x, y, z, vx, vy, vz, size, a, t);
   const splash = (n, pow) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, q = (1 + 3.4 * Math.random()) * pow; sea.fan.drop(sim.x + Math.cos(a) * .3, sim.y + .05, sim.z + Math.sin(a) * .5, sim.vx * .4 + Math.cos(a) * q, 1 + Math.random() * 4.6 * pow, sim.vz * .6 + Math.sin(a) * q, .0025 + .008 * Math.random() ** 3, .8, .5 + Math.random() * .7); if (i % 9 === 0) mist(sim.x + R(), sim.y + .1, sim.z + R(), sim.vx * .4 + R() * 3, 1 + Math.random() * 2 * pow, sim.vz * .6 + R() * 3, .15 + Math.random() * .3, .22, .5 + Math.random() * .6); } };
-  function ride() { sim.reset(); sea.cut(); snap = camSnap = true; count = 3; countT = acc = endT = 0; say('3'); audio.tone(520, .12, .25); }
+  function ride() { sim.reset(); sea.cut(); snap = camSnap = true; count = 3; countT = acc = endT = flash = told = 0; tick = 10; $('#gain').textContent = ''; say('3'); audio.tone(520, .12, .25); }
   function events() {
     for (const { type, v } of sim.events.splice(0)) {
-      if (type === 'move') { say(`${v.name}, +${v.points.toLocaleString('en')}`); audio.tone(660 + 110 * v.combo, .16, .14); } else if (type === 'launch') { splash(320, 1.1); audio.hit(1600, .35, .4); } else if (type === 'land') { splash(380, .9); shake = Math.min(1, v.vn / 10); audio.hit(140, .4, .8, 'lowpass'); audio.hit(1500, .4, .3); }
-      else if (type === 'crash') { say(v, 'bad'); splash(700, 1.5); shake = 1; audio.hit(90, 1.2, 1.2, 'lowpass'); audio.hit(900, 1.1, .6); } else if (type === 'up') { snap = camSnap = true; sea.cut(); } else if (type === 'finish') { endT = 2.6; audio.tone(660, .25, .25); setTimeout(() => audio.tone(990, .5, .25), 160); result(v); }
+      if (type === 'move') { say(`${v.name}, +${v.points.toLocaleString('en')}`); gain(v.add); audio.tone(660 + 110 * v.combo, .16, .14); } else if (type === 'launch') { splash(320, 1.1); audio.hit(1600, .35, .4); } else if (type === 'land') { splash(380, .9); shake = Math.min(1, v.vn / 10); audio.hit(140, .4, .8, 'lowpass'); audio.hit(1500, .4, .3); }
+      else if (type === 'crash') { say(v, 'bad'); splash(700, 1.5); shake = 1; audio.hit(90, 1.2, 1.2, 'lowpass'); audio.hit(900, 1.1, .6); } else if (type === 'up') { snap = camSnap = true; sea.cut(); } else if (type === 'buoy') { gain(v.add); audio.buoy(v.ok); if (!v.ok) say(`Missed, ${v.add} s`.replace('-', '\u2212'), 'bad'); } else if (type === 'last') say('10 seconds left', 'bad');
+      else if (type === 'finish') { endT = 2.6; audio.over(v > best); result(v); }
     }
   }
+  function gain(s) { if (!s) return; flash = 1.6; const e = $('#gain'); e.textContent = (s > 0 ? '+' : '\u2212') + Math.abs(s).toFixed(1) + ' s'; e.className = s > 0 ? 'fast' : 'slow'; }
   function result(v) {
-    const nb = v > best, tubes = sim.tubes; $('#stampT').textContent = v.toFixed(1); $('#stampN').textContent = nb ? 'New best' : v === best ? 'Level with your best' : `${(best - v).toFixed(1)} off your best`; $('#duel').hidden = true;
-    $('#res').textContent = `${tubes ? `${tubes} ${tubes > 1 ? 'barrels' : 'barrel'}, longest ${sim.tubeBest.toFixed(1)} s. ` : ''}${sim.bestMove ? `Best move: ${sim.bestMove.name.toLowerCase()}. ` : ''}Top speed ${Math.round(sim.top * KM)} km/h${sim.falls ? `, ${sim.falls} ${sim.falls > 1 ? 'wipeouts' : 'wipeout'}` : ''}.`; if (nb) { best = v; store.set(v); showBest($); }
+    v = Math.round(v); const nb = v > best, tubes = sim.tubes, seen = sim.hits + sim.miss; $('#stampT').textContent = m(v); $('#stampN').textContent = nb ? 'New best' : v === best ? 'Level with your best' : `${m(best - v)} short of your best`; $('#duel').hidden = true;
+    $('#res').textContent = `${seen ? `${sim.hits} of ${seen} buoys. ` : ''}${tubes ? `${tubes} ${tubes > 1 ? 'barrels' : 'barrel'}, longest ${sim.tubeBest.toFixed(1)} s. ` : ''}${sim.bestMove ? `Best move: ${sim.bestMove.name.toLowerCase()}. ` : ''}Top speed ${Math.round(sim.top * KM)} km/h${sim.falls ? `, ${sim.falls} ${sim.falls > 1 ? 'wipeouts' : 'wipeout'}` : ''}.`; if (nb) { best = v; store.set(v); showBest($); }
   }
-  let shownK = -1, shownM = '';
-  function hud() {
-    const k = Math.round(sim.speed * KM); if (k !== shownK) $('#kmh').textContent = shownK = k; const m = `${sim.mark.toFixed(1)}|${sim.combo}|${sim.style}|${(sim.inTube ? sim.tubeT : sim.tubeBest).toFixed(1)}`; if (m !== shownM) { shownM = m; $('#mark').textContent = sim.mark.toFixed(1); $('#combo').textContent = sim.combo > 1 && sim.comboT > 0 ? '\u00d7' + sim.combo : ''; $('#pts').textContent = sim.style.toLocaleString('en'); $('#tubeT').textContent = (sim.inTube ? sim.tubeT : sim.tubeBest).toFixed(1) + ' s'; }
-    $('#blade').style.rotate = (calm.matches ? 0 : sim.edge * 13).toFixed(2) + 'deg'; const u = clamp(W.zb / LEN, 0, 1); $('#wline .m').setAttribute('transform', `translate(${(30 + wob(u * LEN)).toFixed(1)} ${(10 + 580 * u).toFixed(1)})`); $('#wline .p').style.strokeDashoffset = 1 - u; $('#wline>span').textContent = Math.max(0, Math.round(LEN - W.zb)) + ' m';
+  let shownK = -1, shownM = '', stripT = 0; const strip = [...$('#wline svg').children];
+  function hud(dt) {
+    const k = Math.round(sim.speed * KM); if (k !== shownK) $('#kmh').textContent = shownK = k; const left = Math.max(0, sim.left), n = `${left.toFixed(1)}|${sim.dist | 0}|${sim.combo}|${sim.style}`;
+    if (n !== shownM) { shownM = n; $('#clock').textContent = left.toFixed(1); $('#clock').className = left < 10 ? 'slow' : ''; $('#dist').textContent = m(sim.dist); $('#pts').textContent = sim.style.toLocaleString('en') + (sim.combo > 1 && sim.comboT > 0 ? ' \u00d7' + sim.combo : ''); $('#wline>span').textContent = m(sim.dist); }
+    if (flash > 0 && (flash -= dt) <= 0) $('#gain').textContent = ''; $('#blade').style.rotate = (calm.matches ? 0 : sim.edge * 13).toFixed(2) + 'deg'; if ((stripT -= dt) > 0) return; stripT = .05;
+    // the strip scrolls: the rider stays near the top and the water ahead comes up to meet the mark
+    const z0 = sim.z - 22, Y = z => 10 + 580 * (z - z0) / AHEAD, line = (a, b) => { let d = ''; for (let i = 0; i <= 16; i++) { const z = a + (b - a) * i / 16; d += `${i ? 'L' : 'M'}${(30 + wob(z)).toFixed(1)} ${Y(z).toFixed(1)}`; } return d; }, z1 = z0 + AHEAD, T = tubes(z0, z1), B = buoys(z0, z1);
+    strip[0].setAttribute('d', line(z0, z1)); strip[1].setAttribute('d', line(z0, z1)); for (let i = 0; i < 3; i++) for (const e of [2, 3]) strip[i * 2 + e].setAttribute('d', T[i] ? line(...T[i]) : '');
+    for (let i = 0; i < 9; i++) { const q = B[i], e = strip[8 + i]; e.setAttribute('d', q ? cone(q.over) : ''); if (q) { e.setAttribute('class', q.over ? 'c over' : 'c under'); e.setAttribute('transform', `translate(${(30 + wob(q.z) + (q.over ? -17 : 17)).toFixed(1)} ${Y(q.z).toFixed(1)})`); } } strip[17].setAttribute('transform', `translate(${(30 + wob(sim.z)).toFixed(1)} ${Y(sim.z).toFixed(1)})`);
   }
   /** Water thrown by the rail: a sheet from the outside edge, with loose drops torn off it. */
   function spray(dt) {
@@ -66,9 +74,9 @@ export async function createSurf({ S, $, say, audio, setMode, calm }) {
     sim, W, rig, root, surfer, ride, home() { sim.reset(); sea.cut(); count = endT = acc = 0; }, toggle() { view = 1 - view; camSnap = true; }, snapCam() { camSnap = snap = true; },
     get counting() { return count > 0; },
     advance(dt, inp, mode, manual) {
-      clock += dt; if (mode === 'play') { if (count > 0 && (countT += dt) >= .8) { countT = 0; count--; if (count) { say(String(count)); audio.tone(520, .12, .25); } else { sim.start(); say('Go'); audio.tone(1040, .4, .3); } } acc += dt; while (acc >= DT) { acc -= DT; sim.step(inp()); } if (sim.state === 'ready') { W.t += dt; W.zb += 0; } events(); if (endT > 0 && (endT -= dt) <= 0) setMode('end'); }
+      clock += dt; if (mode === 'play') { if (count > 0 && (countT += dt) >= .8) { countT = 0; count--; if (count) { say(String(count)); audio.tone(520, .12, .25); } else { sim.start(); say('Go'); audio.tone(1040, .4, .3); } } acc += dt; while (acc >= DT) { acc -= DT; sim.step(inp()); } if (sim.state === 'ready') { W.t += dt; W.zb += 0; } events(); if (sim.state === 'run') { if (sim.left < tick && tick > 0) audio.clock(tick--); else if (sim.left > tick + 1) tick = Math.min(10, Math.ceil(sim.left)); const q = buoyAt(told); if (told < 2 && q.z - sim.z < 26) { told++; say(q.over ? 'Pass above the buoy' : 'Pass below the buoy'); } } if (endT > 0 && (endT -= dt) <= 0) setMode('end'); }
       else if (mode === 'menu') { W.t += dt; sim.step({}); } else if (mode === 'end') { acc += dt; while (acc >= DT) { acc -= DT; sim.step({}); } }
-      if (mode === 'play' || mode === 'end') spray(dt); else sea.fan.step(dt, W, null); sea.u.uPx.value = innerHeight * S.ratio / (2 * Math.tan(S.cam.fov * Math.PI / 360)); sea.trail(W, sim, mode === 'play' && sim.state !== 'ready' ? dt : 0, !sim.air && !sim.inTube && (sim.state === 'run' || sim.state === 'done')); sea.set(W, sim); rig.fp = view === 1 && mode === 'play'; pose(dt); camera(dt, mode, manual); hud();
+      if (mode === 'play' || mode === 'end') spray(dt); else sea.fan.step(dt, W, null); sea.u.uPx.value = innerHeight * S.ratio / (2 * Math.tan(S.cam.fov * Math.PI / 360)); sea.trail(W, sim, mode === 'play' && sim.state !== 'ready' ? dt : 0, !sim.air && !sim.inTube && (sim.state === 'run' || sim.state === 'done')); sea.set(W, sim); marks.set(W, sim, dt); rig.fp = view === 1 && mode === 'play'; pose(dt); camera(dt, mode, manual); hud(dt);
     }
   };
 }

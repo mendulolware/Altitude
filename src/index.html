@@ -5,7 +5,7 @@
 <title>Fall Line</title>
 <link rel="icon" href="data:image/svg+xml,%ICON%">
 <meta name="author" content="Cold Smoke Games">
-<meta name="claude:search" content="Fall Line, by Cold Smoke Games, is a 3D extreme sports game played in the browser. Ski a 2.6 km alpine giant slalom course with gates, trees and kickers against your own best time, or surf a cold-water reef break under the same snowy mountains, where turns, airs and barrels are scored out of ten. The menu is a yellow lift ticket hanging over a sunlit snowy mountain.">
+<meta name="claude:search" content="Fall Line, by Cold Smoke Games, is a 3D extreme sports game played in the browser. Ski a 2.6 km alpine giant slalom course with gates, trees and kickers against your own best time, or surf an endless, growing cold-water wave under the same snowy mountains, passing buoys and landing tricks to keep the clock running. The menu is a yellow lift ticket hanging over a sunlit snowy mountain.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:light;--y:#ffc60a;--ink:#14130f;--paper:#fffdf4;--red:#c8140f;--blue:#0f4fae;--pal:#f0783c;font-family:Bahnschrift,"DIN Alternate","Roboto Condensed","Arial Narrow",sans-serif;font-stretch:75%}
@@ -16,7 +16,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 :focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 
 /* two sports, one ticket: whatever belongs to the other sport is not printed */
-[data-sport=surf]{--y:#7fdcc8}[data-sport=ski] .surf,[data-sport=surf] .ski{display:none!important}
+[data-sport=surf]{--y:#7fdcc8;--over:#e0ad0c;--under:#c42a1e}[data-sport=ski] .surf,[data-sport=surf] .ski{display:none!important}
 .head{display:grid;grid-template-columns:1fr auto;align-items:end;gap:.8em}#sport{border:0;padding:0;display:grid;gap:.35em;min-width:5.6em}
 #sport label{position:relative;display:block;cursor:pointer}#sport input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0}
 #sport span{display:block;font-size:1.55em;font-weight:700;line-height:1;padding:.5em .55em;border:2px solid;border-radius:.28em;text-align:center;transition:background-color .15s,color .15s}
@@ -37,7 +37,7 @@ h1{font-size:6.05em;line-height:.8;font-weight:700;letter-spacing:-.025em;margin
 .map{background:var(--ink);border-radius:.45em;display:block;width:100%;height:14.4em}
 #contours{fill:none;stroke:#fff;stroke-opacity:.2;stroke-width:.8}#run{fill:none;stroke:#fff;stroke-width:5}#run2{fill:none;stroke:var(--y);stroke-width:2.4}#tg{fill:var(--ink)}
 dl{display:grid;align-content:space-between}dt{font-size:.88em}dd{font-size:1.75em;line-height:1;font-weight:700}
-.keys{display:grid;grid-template-columns:auto 1fr;gap:.18em .8em;margin-top:1em;padding-top:.8em;border-top:2px solid;font-size:.95em}.keys b{font-weight:700}.keys .ar{font-family:'Segoe UI Symbol',system-ui,sans-serif;font-stretch:normal}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:.18em .8em;margin-top:1em;padding-top:.8em;border-top:2px solid;font-size:.95em}.keys b{font-weight:700}.buoys svg{height:1.1em;display:block;margin-top:.15em}.buoys path{stroke:var(--ink);stroke-width:2.4;stroke-linejoin:round}.keys .ar{font-family:'Segoe UI Symbol',system-ui,sans-serif;font-stretch:normal}
 #bars{fill:var(--ink)}.bar{display:block;width:100%;height:2.3em;margin-top:.95em}
 .btns{display:grid;grid-auto-flow:column;gap:.6em}
 .go{background:var(--ink);color:var(--y);font-size:1.55em;font-weight:700;padding:.42em .6em;border-radius:.28em;min-height:44px;translate:0 0;transition:background-color .15s,color .15s}
@@ -49,7 +49,7 @@ dl{display:grid;align-content:space-between}dt{font-size:.88em}dd{font-size:1.75
 @media (prefers-reduced-motion:no-preference){[data-mode=end] #stamp{animation:st .32s cubic-bezier(.2,1.5,.5,1) both .45s}@keyframes st{from{opacity:0;scale:1.9}}}
 [data-sport=surf] #stamp{top:19.4em}
 .live{display:none;grid-template-columns:1fr auto;align-items:end;column-gap:1em}
-#time,#mark{font-size:3.35em;line-height:.9;font-weight:700;font-variant-numeric:tabular-nums}#delta,#combo{font-size:1.5em;font-weight:700;min-height:1.1em;font-variant-numeric:tabular-nums}.fast{color:#0b5a2a}.slow{color:var(--red)}
+#time,#clock{font-size:3.35em;line-height:.9;font-weight:700;font-variant-numeric:tabular-nums}#delta,#gain{font-size:1.5em;font-weight:700;min-height:1.1em;font-variant-numeric:tabular-nums}.fast{color:#0b5a2a}.slow{color:var(--red)}
 #gap{grid-column:1/3;font-weight:700}#duel{color:var(--ink)}
 .live p:nth-child(n+3){font-weight:600;margin-top:.35em}.live p:nth-child(4){text-align:right}.live p:nth-child(5){grid-column:1/3}
 [data-mode=play] #ticket{translate:0 calc(-100% + 9.4em)}[data-mode=play]:has(#gap:not([hidden])) #ticket{translate:0 calc(-100% + 11em)}[data-mode=play] .rest,[data-mode=play] #snd{display:none}[data-mode=play] .live{display:grid}
@@ -61,7 +61,7 @@ dl{display:grid;align-content:space-between}dt{font-size:.88em}dd{font-size:1.75
 #speed{display:block;font-size:clamp(64px,12vh,124px);line-height:.74;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--ink);-webkit-text-stroke:.13em var(--paper);paint-order:stroke fill;filter:drop-shadow(0 2px 3px rgb(20 40 80/.35))}
 #speed small{font-size:.2em;letter-spacing:0;-webkit-text-stroke-width:.34em;margin-left:.35em}
 #blade svg{display:block;width:100%;overflow:visible;margin-top:-6px;filter:drop-shadow(0 3px 3px rgb(20 40 80/.35))}#stick{fill:var(--y);stroke:var(--ink);stroke-width:3;stroke-linejoin:round}#stick path+path{stroke-width:1.6}
-#wline .b{stroke:var(--paper);stroke-width:9}#wline .p{stroke:var(--ink);stroke-width:4}#wline .t{stroke:var(--ink);stroke-width:19}#wline .u{stroke:var(--y);stroke-width:12}#wline path,#wline line{fill:none;stroke-linecap:round}#wline .m{fill:var(--y);stroke:var(--ink);stroke-width:2.4;stroke-linejoin:round}
+#wline .b{stroke:var(--paper);stroke-width:9}#wline .p{stroke:var(--ink);stroke-width:4}#wline .t{stroke:var(--ink);stroke-width:19}#wline .u{stroke:var(--y);stroke-width:12}#wline .b,#wline .p,#wline .t,#wline .u{fill:none;stroke-linecap:round}#wline .over{fill:var(--over)}#wline .under{fill:var(--under)}#wline .c{stroke:var(--ink);stroke-width:2.4;stroke-linejoin:round}#wline .m{fill:var(--y);stroke:var(--ink);stroke-width:2.4;stroke-linejoin:round}
 #ski{fill:var(--y);stroke:var(--ink);stroke-width:3;stroke-linejoin:round}
 .line{position:absolute;right:max(20px,2.4vw);top:50%;translate:0 -50%;height:min(76vh,640px)}
 .line svg{height:100%;overflow:visible;filter:drop-shadow(0 1px 2px rgb(20 40 80/.4))}
@@ -97,13 +97,13 @@ body:not([data-mode=load],[data-mode=error]) #load{opacity:0;visibility:hidden}
     <div class="mid ski"><svg class="map" viewBox="0 0 152 240" preserveAspectRatio="xMidYMid slice" aria-label="Map of the run"><g id="contours"></g><path id="run"/><path id="run2"/><g id="tg"></g></svg>
       <dl><div><dt>Length</dt><dd>2.6 km</dd></div><div><dt>Vertical drop</dt><dd id="drop"></dd></div><div><dt>Gates</dt><dd id="gates"></dd></div><div><dt>Your best</dt><dd id="best"></dd></div></dl></div>
     <div class="mid surf"><svg class="map" viewBox="0 0 152 240" preserveAspectRatio="xMidYMid slice" aria-label="Map of the wave" id="reef"></svg>
-      <dl><div><dt>Length</dt><dd id="wlen"></dd></div><div><dt>Wave face</dt><dd id="wface"></dd></div><div><dt>Barrels</dt><dd id="wtubes"></dd></div><div><dt>Your best</dt><dd id="wbest"></dd></div></dl></div>
-    <div class="keys surf"><b class="ar">← →</b><span>Turn up the face and back down</span><b class="ar">↑</b><span>Pump for speed</span><b class="ar">↓</b><span>Stall, to let the barrel catch you</span><b>Space</b><span>Jump off the lip. In the air: ← → spin, ↓ backflip, ↑ frontflip</span><b>Shift</b><span>Grab your rail in the air</span><b>C / R / Esc</b><span>Rider view, restart, pause</span></div>
+      <dl><div><dt>Length</dt><dd>Endless</dd></div><div><dt>Wave face</dt><dd>3–5 m</dd></div><div><dt>On the clock</dt><dd>40 s</dd></div><div><dt>Your best</dt><dd id="wbest"></dd></div></dl></div>
+    <div class="keys surf"><b class="ar">← →</b><span>Turn up the face and back down</span><b class="ar">↑</b><span>Pump for speed</span><b class="ar">↓</b><span>Stall, to let the barrel catch you</span><b>Space</b><span>Jump off the lip. In the air: ← → spin, ↓ backflip, ↑ frontflip</span><b>Shift</b><span>Grab your rail in the air</span><b class="buoys"><svg viewBox="-12 -11 48 22"><path fill="var(--over)" d="M-10 8H10L0 -9Z"/><path fill="var(--under)" d="M14 -8H34L24 9Z"/></svg></b><span>Pass above or below. Buoys and tricks add time, a miss costs 2 s</span><b>C / R / Esc</b><span>Rider view, restart, pause</span></div>
     <div class="keys ski"><b class="ar">← →</b><span>Set your edges and carve</span><b class="ar">↑</b><span>Tuck for speed</span><b class="ar">↓</b><span>Hockey stop</span><b>Space</b><span>Hold off a jump. In the air: ← → spin, ↓ backflip, ↑ frontflip</span><b>Shift</b><span>Grab your ski in the air</span><b>C / R / Esc</b><span>Helmet view, restart, pause</span></div>
     <svg class="bar" viewBox="0 0 300 44" preserveAspectRatio="none" aria-hidden="true"><g id="bars"></g></svg>
   </div>
   <div id="stub">
-    <div class="live surf"><p id="mark">0.0</p><p id="combo"></p><p>Points <span id="pts">0</span></p><p>Barrel <span id="tubeT">0.0 s</span></p></div>
+    <div class="live surf"><p id="clock">40.0</p><p id="gain"></p><p>Distance <span id="dist">0 m</span></p><p>Points <span id="pts">0</span></p></div>
     <div class="live ski"><p id="time">0:00.00</p><p id="delta"></p><p>Gates <span id="count"></span></p><p>Style <span id="style"></span></p><p id="gap" hidden></p></div>
     <div class="btns rest"><button class="go" id="go">Drop in</button><button class="go" id="resume" hidden>Resume</button><button class="go" id="again" hidden>Ride again</button></div>
     <button id="snd" aria-pressed="true">Sound on</button>
