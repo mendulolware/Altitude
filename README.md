@@ -2,7 +2,7 @@
 
 <img src="docs/brand/logo.svg" alt="Cold Smoke Games" width="420">
 
-An extreme sports game by **Cold Smoke Games** that runs in the browser. Ski: drop 930 m down a 2.6 km alpine course, carve 38 gates, and throw flips, spins and grabs off nine jumps. Surf: ride one 760 m reef break under snowy mountains, get barrelled in four hollow sections, and launch off the lip.
+An extreme sports game by **Cold Smoke Games** that runs in the browser. Ski: drop 930 m down a 2.6 km alpine course, carve 38 gates, and throw flips, spins and grabs off nine jumps. Surf: ride an endless reef break under snowy mountains. The wave grows as you ride, buoys stand on the face to pass above or below, and a clock runs down. Get barrelled, and launch off the lip.
 
 ![Carving through the course](docs/carve.jpg)
 
@@ -36,14 +36,14 @@ Pick Ski or Surf on the lift ticket.
 |---|---|---|
 | ← → | Turn up the face and back down | With Space: spin |
 | ↑ | Pump for speed | With Space: frontflip |
-| ↓ | Stall, to let the barrel catch you | With Space: backflip |
-| Space | Hold while riding up to launch off the lip | Hold to rotate, let go to land |
-| Shift | | Grab your rail |
-| C / R / Esc / M | Rider view, restart, pause, mute | |
+| ↓ | Stall, and let the wave curl over you | With Space: backflip |
+| Space | Jump off the lip | Hold to rotate, let go to land |
+| Shift | | Grab your board |
+| C / R / Esc / M | Rider view, ride again, pause, mute | |
 
 Skiing: a missed gate costs 2 seconds. Landed tricks score Style, and each different element in one jump multiplies the score. Land upside down or sideways and you fall.
 
-Surfing: each ride is judged out of ten. Barrels pay most, the longer the better; airs and hard turns near the lip come next. Linking moves raises a multiplier. Stay ahead of the white water.
+Surfing: you have 40 seconds on the clock. Pass each buoy on the side it is marked for: yellow with its cones up means pass above, nearer the lip; red with its cones down means pass below. The right side adds time, and a wrong side costs 2 seconds. Barrels and tricks add time too, and the bonus shrinks the further you ride. When the clock runs out, the ride ends as soon as you land or come out of the barrel. The score is the metres you ride. Stay ahead of the white water.
 
 ## How it works
 
@@ -51,9 +51,9 @@ Surfing: each ride is judged out of ten. Barrels pay most, the longer the better
 - `src/rig.js`: poses the skeleton from those forces with springs and inverse kinematics. There are no animation clips.
 - `src/world.js`: the mountain as one height function shared by physics, rendering and props.
 - `src/scene.js`: three.js rendering, including the snow, cloth and mountain shaders.
-- `src/surf/`: the surfing. `wave.js` is the breaking wave as one function, used by the ride (`physics.js`) and repeated in the water shaders (`ocean.js`); a test checks that the two agree. `splash.js` is the water in the air and `rig.js` poses the surfer.
+- `src/surf/`: the surfing. `wave.js` is the breaking wave as one function, used by the ride (`physics.js`) and repeated in the water shaders (`ocean.js`); a test checks that the two agree. `buoys.js` places the buoys on the face. `splash.js` is the water in the air and `rig.js` poses the surfer.
 - `src/partner.js`: a second skier that follows orders through `window.partner` (skiing only).
-- `blender/`: every model, written as Blender 5.3 Python scripts. The riders are sculpted as signed distance fields and baked to one texture set. The mountains come from `terrain.mjs`, an erosion simulation.
+- `blender/`: the models, made by Blender 5.3 Python scripts. The riders are sculpted as signed distance fields and baked to one texture set. The mountain heightmap comes from `terrain.mjs` (Node), an erosion simulation.
 
 ## Test
 

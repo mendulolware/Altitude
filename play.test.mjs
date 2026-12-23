@@ -1,7 +1,9 @@
 // Opens dist/Fall Line.html from disk in Chrome at 1080p and plays it in real time with real key events.
 import { spawn } from 'node:child_process'; import { writeFileSync, mkdtempSync, existsSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { pathToFileURL } from 'node:url'; import assert from 'node:assert';
+// the throwaway Chrome profile goes when the script does: a few hundred of them once filled the disk
+process.on('exit', () => { for (let i = 0; i < 20; i++) try { process.getBuiltinModule('fs').rmSync(globalThis.BYE, { recursive: true, force: true }); break; } catch { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 150); } });
 const exe = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(existsSync); assert(exe, 'no Chrome or Edge');
-const p = spawn(exe, ['--headless=new', '--use-angle=d3d11', '--window-size=1920,1080', '--remote-debugging-port=9333', '--no-first-run', '--mute-audio', '--user-data-dir=' + mkdtempSync(join(tmpdir(), 'fl-')), pathToFileURL('dist/Fall Line.html').href]);
+const p = spawn(exe, ['--headless=new', '--use-angle=d3d11', '--window-size=1920,1080', '--remote-debugging-port=9333', '--no-first-run', '--mute-audio', '--user-data-dir=' + (globalThis.BYE = mkdtempSync(join(tmpdir(), 'fl-'))), pathToFileURL('dist/Fall Line.html').href]);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 try {
   let t; for (let i = 0; i < 40 && !t; i++) { await wait(250); try { t = (await (await fetch('http://127.0.0.1:9333/json')).json()).find(x => x.type === 'page'); } catch { /* still starting */ } }
