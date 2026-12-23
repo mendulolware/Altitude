@@ -37,7 +37,7 @@ function setMode(m) {
   $('#sport').disabled = m === 'play'; $('#go').hidden = m !== 'menu'; $('#resume').hidden = m !== 'pause'; $('#again').hidden = !(m === 'pause' || m === 'end');
   $('#stamp').hidden = m !== 'end'; if (!play) setTimeout(() => $(m === 'menu' ? '#go' : m === 'pause' ? '#resume' : '#again').focus({ preventScroll: true }), 60);
 }
-function say(t, kind = '') { const e = document.createElement('div'); e.className = 'tag ' + kind; e.textContent = t; $('#say').replaceChildren(e); clearTimeout(say.t); say.t = setTimeout(() => e.remove(), 1500); }
+function say(t, kind = '', ms = 1500) { const e = document.createElement('div'); e.className = 'tag ' + kind; e.textContent = t; $('#say').replaceChildren(e); clearTimeout(say.t); say.t = setTimeout(() => e.remove(), ms); }
 let sport = 'ski', surf = null;
 function ride() { if (sport === 'surf') { if (!manual) audio.start(); surf.ride(); return setMode('play'); } sim.reset(); pal.reset(); them.snap = me.snap = true; duel(); splits = []; S.clearTracks(); for (const c of $('#fg').children) c.classList.remove('ok', 'no'); $('#delta').textContent = ''; $('#delta').className = ''; if (!manual) audio.start(); setMode('play'); count = 3; countT = 0; endT = 0; camSnap = true; say('3'); audio.tone(520, .12, .25); }
 let count = 0, countT = 0, endT = 0, camSnap = true;

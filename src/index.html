@@ -49,7 +49,8 @@ dl{display:grid;align-content:space-between}dt{font-size:.88em}dd{font-size:1.75
 @media (prefers-reduced-motion:no-preference){[data-mode=end] #stamp{animation:st .32s cubic-bezier(.2,1.5,.5,1) both .45s}@keyframes st{from{opacity:0;scale:1.9}}}
 [data-sport=surf] #stamp{top:19.4em}
 .live{display:none;grid-template-columns:1fr auto;align-items:end;column-gap:1em}
-#time,#clock{font-size:3.35em;line-height:.9;font-weight:700;font-variant-numeric:tabular-nums}#delta,#gain{font-size:1.5em;font-weight:700;min-height:1.1em;font-variant-numeric:tabular-nums}.fast{color:#0b5a2a}.slow{color:var(--red)}
+#time,#clock{font-size:3.35em;line-height:.9;font-weight:700;font-variant-numeric:tabular-nums}#dist{font-size:2.3em;line-height:.9;font-weight:700;font-variant-numeric:tabular-nums}.live.surf p:nth-child(2){text-align:right}.live small{display:block;font-size:.92em;font-weight:600;margin-top:.2em}#clock,#dist{display:block}.live.surf #gain{margin-top:.1em;line-height:1.1}
+#delta,#gain{font-size:1.5em;font-weight:700;min-height:1.1em;font-variant-numeric:tabular-nums}.fast{color:#0b5a2a}.slow{color:var(--red)}
 #gap{grid-column:1/3;font-weight:700}#duel{color:var(--ink)}
 .live p:nth-child(n+3){font-weight:600;margin-top:.35em}.live p:nth-child(4){text-align:right}.live p:nth-child(5){grid-column:1/3}
 [data-mode=play] #ticket{translate:0 calc(-100% + 9.4em)}[data-mode=play]:has(#gap:not([hidden])) #ticket{translate:0 calc(-100% + 11em)}[data-mode=play] .rest,[data-mode=play] #snd{display:none}[data-mode=play] .live{display:grid}
@@ -103,7 +104,7 @@ body:not([data-mode=load],[data-mode=error]) #load{opacity:0;visibility:hidden}
     <svg class="bar" viewBox="0 0 300 44" preserveAspectRatio="none" aria-hidden="true"><g id="bars"></g></svg>
   </div>
   <div id="stub">
-    <div class="live surf"><p id="clock">40.0</p><p id="gain"></p><p>Distance <span id="dist">0 m</span></p><p>Points <span id="pts">0</span></p></div>
+    <div class="live surf"><p><span id="clock">40.0</span><small>seconds left</small></p><p><span id="dist">0 m</span><small>ridden</small></p><p id="gain"></p><p>Points <span id="pts">0</span></p></div>
     <div class="live ski"><p id="time">0:00.00</p><p id="delta"></p><p>Gates <span id="count"></span></p><p>Style <span id="style"></span></p><p id="gap" hidden></p></div>
     <div class="btns rest"><button class="go" id="go">Drop in</button><button class="go" id="resume" hidden>Resume</button><button class="go" id="again" hidden>Ride again</button></div>
     <button id="snd" aria-pressed="true">Sound on</button>

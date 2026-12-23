@@ -13,6 +13,7 @@ import * as W from './world.js';
 import { createOcean } from './surf/ocean.js';
 import skierGLB from '../assets/skier.glb'; import treesGLB from '../assets/trees.glb'; import impGLB from '../assets/impostors.glb';
 import rocksGLB from '../assets/rocks.glb'; import propsGLB from '../assets/props.glb'; import mountGLB from '../assets/mountains.glb';
+import { createCourse } from './course.js';
 
 const AZ = 1.22, EL = .34;
 export const SUN = new THREE.Vector3(Math.sin(AZ) * Math.cos(EL), Math.sin(EL), Math.cos(AZ) * Math.cos(EL));
@@ -276,6 +277,7 @@ vec3 bn=abs(vBN);vec2 fu=bn.x>bn.y&&bn.x>bn.z?vB.zy:bn.y>bn.z?vB.xz:vB.xy;vec3 f
  
   const arch = pr.scene.getObjectByName('arch'); { const x = W.centre(W.FINISH); arch.position.set(x, W.height(x, W.FINISH), W.FINISH); }
   const chalet = pr.scene.getObjectByName('chalet'), start = chalet.clone(); { const z = W.FINISH + 75, x = W.centre(z) + 44; chalet.position.set(x, W.height(x, z) - .3, z); chalet.rotation.y = Math.PI * .86; start.position.set(24, W.height(24, -14) - .1, -14); start.rotation.y = -1.15; }
+  const course = createCourse(THREE, W).group; scene.add(course);   // blue lines, safety nets, banners and the finish board
   for (const o of [arch, chalet, start]) { scene.add(o); for (const m of meshes(o)) { m.castShadow = m.receiveShadow = true; m.material.metalness = 0; if (o !== arch) m.material.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*smoothstep(.30,.55,diffuseColor.r-diffuseColor.b)*smoothstep(.2,.4,diffuseColor.r)*1.6;'); }; } }   // lamplight behind the windows
   const tw = []; for (let z = -60; z <= W.FINISH + 120; z += 92) tw.push({ z, y: W.height(W.LIFT_X, z) }); inst(pr.scene.getObjectByName('tower'), tw.map(t => mk(W.LIFT_X, t.y, t.z)));
   const cableY = z => { const q = Math.min(tw.length - 1.001, Math.max(0, (z + 60) / 92)), i = q | 0, f = q - i; return tw[i].y * (1 - f) + tw[i + 1].y * f + 11.28 - 7 * f * (1 - f); };
