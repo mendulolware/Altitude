@@ -15,8 +15,8 @@ export function segs(h, d, L, a, b, p, k) {
   p.set(h.x + d.x * t, h.y + d.y * t, h.z + d.z * t); k.set(a.x + ex * s, a.y + ey * s, a.z + ez * s); return t;
 }
 const P_ = v(), K_ = v();
-// Downhill poles are bent to wrap the hips: how far the shaft bows off its axis, t metres below the fist, and the same curve as four straight pieces for collisions. blender/skier.py models it.
-export const sst = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, bow = t => .125 * sst(.05, .32, t) * clamp((1.06 - t) / .80, 0, 1), NODE = [0, .15, .24, .34, POLE], BIT = NODE.slice(1).map(() => ({ o: v(), d: v(), L: 0 }));
+// Downhill poles curve gently round the hips: how far the shaft bows off its axis, t metres below the fist, and the same curve as four straight pieces for collisions. blender/skier.py models it.
+export const sst = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, bow = t => .035 * Math.sin(Math.PI * clamp(t / 1.06, 0, 1)), NODE = [0, .25, .50, .75, POLE], BIT = NODE.slice(1).map(() => ({ o: v(), d: v(), L: 0 }));
 function bend(h, d, o) { for (let i = 0; i < 4; i++) { const a = NODE[i], b = NODE[i + 1], q = BIT[i]; q.o.copy(h).addScaledVector(d, a).addScaledVector(o, bow(a)); q.d.copy(d).multiplyScalar(b - a).addScaledVector(o, bow(b) - bow(a)); q.L = q.d.length(); q.d.divideScalar(q.L); } return BIT; }
 const O_ = v(); export const across = (d, out) => O_.copy(out).addScaledVector(d, -out.dot(d)).normalize();
 export class Rig {

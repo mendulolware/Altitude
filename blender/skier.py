@@ -143,7 +143,7 @@ def binding(P):
         for y in(-.1,-.02,.05):d=smax(d,-cyl(Q,(sx*.018,y,.036),(sx*.018,y,.05),.0045),.001)
     return d
 PL=1.13
-def bow(t):return .125*sstep(.05,.32,t)*np.clip((1.06-t)/.80,0,1)      # downhill poles wrap round the hips; src/rig.js collides with the same curve
+def bow(t):return .035*np.sin(np.pi*np.clip(t/1.06,0,1))      # downhill poles curve gently round the hips; src/rig.js collides with the same curve
 def pole(P):
     Q=P-HAND;Q[:,0]-=bow(-Q[:,2]);z=Q[:,2];r=np.hypot(Q[:,0],Q[:,1])
     d=np.maximum(np.abs(z+PL/2-.06)-PL/2-.0,r-np.interp(z,[-PL,-.1],[.0078,.0108]))

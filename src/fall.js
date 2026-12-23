@@ -50,7 +50,7 @@ export class Fall {
   /** Moves the point s of the way along a capsule. The middle of a shaft is not a weight of its own: it hands its share to the fist and the tip. */
   push(e, s, n, k) { for (const [q, w] of [[e.a, 1 - s], [e.b, s]]) if (q.h) { q.h.p.addScaledVector(n, k * w * .67 * q.h.w); q.t.p.addScaledVector(n, k * w * .33 * q.t.w); q.p.addScaledVector(n, k * w * .5); } else q.p.addScaledVector(n, k * w * q.w); }
   part() {
-    for (const m of this.bows) { D.copy(m.t.p).sub(m.h.p).normalize(); m.p.copy(m.h.p).addScaledVector(D, .33).addScaledVector(across(D, N_.copy(m.l.p).sub(m.r.p)), bow(.33)); }
+    for (const m of this.bows) { D.copy(m.t.p).sub(m.h.p).normalize(); m.p.copy(m.h.p).addScaledVector(D, .53).addScaledVector(across(D, N_.copy(m.l.p).sub(m.r.p)), bow(.53)); }
     for (const [e, f] of this.c) {
       D.copy(e.b.p).sub(e.a.p); const L = D.length() || 1e-6; D.divideScalar(L); const s = segs(e.a.p, D, L, f.a.p, f.b.p, P1, P2) / L; N_.copy(P1).sub(P2); const l = N_.length(), pen = e.r + f.r - l; if (pen <= 0 || l < 1e-5) continue; N_.divideScalar(l);
       const u = P2.distanceTo(f.a.p) / (f.a.p.distanceTo(f.b.p) || 1), W = (q, x) => x * x * (q.h ? .45 * q.h.w + .11 * q.t.w : q.w), k = pen * .8 / (W(e.a, 1 - s) + W(e.b, s) + W(f.a, 1 - u) + W(f.b, u) + 1e-6); this.push(e, s, N_, k); this.push(f, u, N_, -k);
